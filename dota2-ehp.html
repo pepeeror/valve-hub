@@ -3,88 +3,107 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Калькулятор EHP и Брони Dota 2 | VALVE HUB</title>
-    <meta name="description" content="Калькулятор эффективного здоровья (EHP) Dota 2. Расчет физической брони, сопротивления магии, входящего урона и сравнение защитных предметов.">
+    <title>Умный Контрпик-помощник драфта Dota 2 — Герои и Предметы | VALVE HUB</title>
+    <meta name="description" content="Подбор контрпиков и обязательных предметов против вражеского драфта Dota 2 в реальном времени во время стадии пиков.">
     <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://googleapis.com" rel="stylesheet">
     <style>
-        .ehp-grid {
+        .enemy-slots {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        @media (max-width: 720px) { .enemy-slots { grid-template-columns: repeat(2, 1fr); } }
+        .enemy-slot {
+            background: var(--bg-input);
+            border: 1px dashed var(--border);
+            border-radius: 10px;
+            padding: 12px 10px;
+            text-align: center;
+            min-height: 64px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+        .enemy-slot.filled {
+            border-style: solid;
+            border-color: var(--red);
+            background: rgba(239, 68, 68, 0.12);
+        }
+        .remove-hero {
+            position: absolute;
+            top: 4px;
+            right: 6px;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .hero-pool {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            margin-top: 12px;
+            max-height: 190px;
+            overflow-y: auto;
+            padding: 4px 2px;
+        }
+        .hero-chip {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 6px 11px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.15s;
+        }
+        .hero-chip:hover { border-color: var(--accent); color: #fff; }
+        .hero-chip.picked { opacity: 0.35; pointer-events: none; }
+        .rec-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 15px;
-            margin-bottom: 15px;
+            gap: 16px;
         }
-        .ehp-card {
+        @media (max-width: 820px) { .rec-grid { grid-template-columns: 1fr; } }
+        .rec-card {
             background: var(--bg-input);
             border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 15px;
-            text-align: center;
-        }
-        .ehp-label {
-            font-size: 12px;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            margin-bottom: 5px;
-        }
-        .ehp-value {
-            font-size: 28px;
-            font-weight: 800;
-            color: var(--accent);
-        }
-        .ehp-value.phys { color: var(--gold); }
-        .ehp-value.mag { color: #a3e635; }
-
-        .progress-bar-bg {
-            height: 8px;
-            background: var(--bg-card);
-            border-radius: 4px;
-            margin-top: 10px;
-            overflow: hidden;
-        }
-        .progress-bar-fill {
-            height: 100%;
-            border-radius: 4px;
-            transition: width 0.3s ease;
-        }
-
-        .compare-card {
-            background: var(--bg-input);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 15px;
+            border-radius: 10px;
+            padding: 12px 14px;
             margin-bottom: 10px;
-            cursor: pointer;
-            transition: 0.2s;
         }
-        .compare-card:hover {
-            border-color: var(--accent);
-        }
-        .compare-card.active {
-            border-color: var(--green);
-            background: rgba(16, 185, 129, 0.05);
-        }
-        .compare-header {
+        .rec-head {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 5px;
+            gap: 8px;
+            margin-bottom: 4px;
         }
-        .compare-title {
-            font-weight: 700;
-            color: #fff;
-            font-size: 15px;
+        .score-pill {
+            background: rgba(16, 185, 129, 0.18);
+            color: var(--green);
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 800;
         }
-        .compare-stats {
-            font-size: 13px;
-            color: var(--text-muted);
+        .item-pill {
+            background: rgba(245, 158, 11, 0.18);
+            color: var(--gold);
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 800;
         }
-        .text-green { color: var(--green); }
-        .text-red { color: var(--red); }
     </style>
 </head>
 <body>
-
     <header>
         <div class="nav-container">
             <a href="index.html" class="logo">VALVE<span>HUB</span></a>
@@ -93,169 +112,41 @@
     </header>
 
     <main>
-        <div style="margin-bottom: 30px;">
-            <h1 style="font-size: 28px; margin-bottom: 10px;">Калькулятор EHP Dota 2</h1>
-            <p style="color: var(--text-muted);">Расчёт выживаемости, брони и сопротивления магии.</p>
+        <div style="margin-bottom: 24px;">
+            <h1 style="font-size: 28px; margin-bottom: 8px;">🎯 Умный Контрпик-помощник драфта Dota 2</h1>
+            <p style="color: var(--text-muted);">Выберите до 5 героев противника — сервис мгновенно подберёт лучших контрпиков и обязательные предметы против этого драфта.</p>
         </div>
 
-        <!-- БЛОК 1: Основные параметры и EHP -->
         <section class="calculator-section">
-            <h2 class="calc-title">🛡️ Блок 1: Параметры героя и EHP</h2>
-            
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Максимальное HP</label>
-                    <input type="number" id="hero-hp" value="2200" min="100" max="15000" step="1">
-                </div>
-                <div class="form-group">
-                    <label>Физическая броня (Armor)</label>
-                    <input type="number" id="hero-armor" value="14" min="-30" max="100" step="1">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+                <h2 class="calc-title" style="margin:0;">1. Пик противника (до 5 героев)</h2>
+                <div style="display:flex;gap:8px;">
+                    <button id="btn-copy-draft" class="btn" style="padding:7px 14px;font-size:12px;background:rgba(59,130,246,0.18);color:var(--accent);">📋 Копировать предметы в чат</button>
+                    <button id="btn-clear-draft" class="btn" style="padding:7px 14px;font-size:12px;background:rgba(239,68,68,0.14);color:var(--red);">✕ Очистить</button>
                 </div>
             </div>
 
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Базовое сопротивление магии (%)</label>
-                    <input type="number" id="base-mag-res" value="25" min="0" max="100" step="1">
-                </div>
-                <div class="form-group">
-                    <label>Доп. маг. резист от способностей (%)</label>
-                    <input type="number" id="extra-mag-res" value="0" min="0" max="100" step="1">
-                </div>
-            </div>
+            <div class="enemy-slots" id="enemy-slots"></div>
 
-            <div class="form-group">
-                <label>Предметы на маг. резист (выберите):</label>
-                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                    <div class="chip" style="padding: 6px 12px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; cursor: pointer;" onclick="toggleItem('cloak')">Cloak (+20%)</div>
-                    <div class="chip" style="padding: 6px 12px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; cursor: pointer;" onclick="toggleItem('pipe')">Pipe (+30%)</div>
-                    <div class="chip" style="padding: 6px 12px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; cursor: pointer;" onclick="toggleItem('shroud')">Eternal Shroud (+35%)</div>
-                    <div class="chip" style="padding: 6px 12px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; cursor: pointer;" onclick="toggleItem('glimmer')">Glimmer (+25%)</div>
-                </div>
-                <div id="selected-items-display" style="margin-top: 10px; font-size: 13px; color: var(--gold);"></div>
-            </div>
+            <input type="text" id="hero-search" placeholder="Быстрый поиск героя (Phantom Assassin, Падж, Axe, Инвокер, Huskar...)" oninput="renderPool()">
+            <div class="hero-pool" id="hero-pool"></div>
+        </section>
 
-            <div class="form-group" style="margin-top: 15px;">
-                <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                    <input type="checkbox" id="use-vanguard" style="width: 20px; height: 20px; accent-color: var(--accent);">
-                    Учитывать блок урона (Vanguard / Crimson Guard — 70 урона с шансом 60%)
-                </label>
-            </div>
-
-            <div class="results-box">
-                <div class="ehp-grid">
-                    <div class="ehp-card">
-                        <div class="ehp-label">Физическое EHP</div>
-                        <div class="ehp-value phys" id="phys-ehp">0</div>
-                    </div>
-                    <div class="ehp-card">
-                        <div class="ehp-label">Магическое EHP</div>
-                        <div class="ehp-value mag" id="mag-ehp">0</div>
-                    </div>
-                </div>
-
-                <div style="margin-bottom: 10px;">
-                    <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px;">
-                        <span>Снижение физ. урона</span>
-                        <span id="phys-res-pct" style="color: var(--gold); font-weight: 700;">0%</span>
-                    </div>
-                    <div class="progress-bar-bg">
-                        <div class="progress-bar-fill" id="phys-bar" style="width: 0%; background: var(--gold);"></div>
-                    </div>
-                </div>
-
+        <section class="calculator-section">
+            <h2 class="calc-title">2. Рекомендации против этого драфта</h2>
+            <div class="rec-grid">
                 <div>
-                    <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px;">
-                        <span>Снижение маг. урона</span>
-                        <span id="mag-res-pct" style="color: #a3e635; font-weight: 700;">0%</span>
-                    </div>
-                    <div class="progress-bar-bg">
-                        <div class="progress-bar-fill" id="mag-bar" style="width: 0%; background: #a3e635;"></div>
+                    <h3 style="font-size:15px;margin-bottom:10px;color:var(--green);">🛡️ Лучшие контрпики героев</h3>
+                    <div id="counter-heroes-list">
+                        <div style="color:var(--text-muted);font-size:13px;">Выберите хотя бы одного вражеского героя выше.</div>
                     </div>
                 </div>
-            </div>
-        </section>
-
-        <!-- БЛОК 2: Сравнение предметов -->
-        <section class="calculator-section">
-            <h2 class="calc-title">⚖️ Блок 2: Что выгоднее купить?</h2>
-            <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 15px;">Выберите предмет, чтобы увидеть, как изменится ваша живучесть.</p>
-
-            <div id="compare-list">
-                <div class="compare-card" onclick="selectItem('heart')">
-                    <div class="compare-header">
-                        <span class="compare-title">Heart of Tarrasque</span>
-                        <span class="badge badge-common">+900 HP</span>
+                <div>
+                    <h3 style="font-size:15px;margin-bottom:10px;color:var(--gold);">🎒 Обязательные предметы против пика</h3>
+                    <div id="counter-items-list">
+                        <div style="color:var(--text-muted);font-size:13px;">Список ключевых слотов появится автоматически.</div>
                     </div>
-                    <div class="compare-stats" id="stat-heart">Выберите для расчета...</div>
                 </div>
-
-                <div class="compare-card" onclick="selectItem('assault')">
-                    <div class="compare-header">
-                        <span class="compare-title">Assault Cuirass</span>
-                        <span class="badge badge-common">+15 Armor</span>
-                    </div>
-                    <div class="compare-stats" id="stat-assault">Выберите для расчета...</div>
-                </div>
-
-                <div class="compare-card" onclick="selectItem('shiva')">
-                    <div class="compare-header">
-                        <span class="compare-title">Shiva's Guard</span>
-                        <span class="badge badge-common">+16 Armor</span>
-                    </div>
-                    <div class="compare-stats" id="stat-shiva">Выберите для расчета...</div>
-                </div>
-
-                <div class="compare-card" onclick="selectItem('shroud')">
-                    <div class="compare-header">
-                        <span class="compare-title">Eternal Shroud</span>
-                        <span class="badge badge-common">+250 HP / +35% MagRes</span>
-                    </div>
-                    <div class="compare-stats" id="stat-shroud">Выберите для расчета...</div>
-                </div>
-            </div>
-        </section>
-
-        <!-- БЛОК 3: Входящий урон -->
-        <section class="calculator-section">
-            <h2 class="calc-title">💥 Блок 3: Калькулятор входящего урона</h2>
-            
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Сырой урон врага</label>
-                    <input type="number" id="incoming-dmg" value="850" min="0" step="1">
-                </div>
-                <div class="form-group">
-                    <label>Тип урона</label>
-                    <select id="dmg-type">
-                        <option value="phys">Физический</option>
-                        <option value="mag">Магический</option>
-                        <option value="pure">Чистый (Pure)</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="results-box">
-                <div class="result-row">
-                    <span>Реальный урон по HP:</span>
-                    <span id="real-dmg" class="text-red" style="font-size: 20px; font-weight: 800;">0</span>
-                </div>
-                <div class="result-row">
-                    <span>Вы переживете таких ударов:</span>
-                    <span id="hits-survived" style="font-size: 20px; font-weight: 800; color: var(--green);">0</span>
-                </div>
-            </div>
-        </section>
-
-        <section class="faq-section">
-            <h2 style="font-size: 22px; margin-bottom: 20px; color: #fff;">FAQ по EHP</h2>
-            <div class="faq-item">
-                <h3>Как работает отрицательная броня в Dota 2?</h3>
-                <p>Формула брони едина для всех значений: <code>Снижение = (0.06 * Броня) / (1 + 0.06 * |Броня|)</code>. Если броня отрицательная, то снижение урона тоже становится отрицательным, что означает <b>увеличение</b> входящего физического урона. Например, при -10 брони вы получаете на 37.5% больше урона.</p>
-            </div>
-            <div class="faq-item">
-                <h3>Почему источники маг. резиста перемножаются?</h3>
-                <p>В Dota 2 сопротивление магии не складывается простым плюсом. Оно рассчитывается по формуле: <code>1 - ((1 - A) * (1 - B) * (1 - C))</code>. Если у вас 25% базового резиста и вы покупаете Pipe (+30%), итоговое сопротивление будет не 55%, а 47.5%. Это сделано для баланса, чтобы нельзя было достичь 100% неуязвимости к магии.</p>
             </div>
         </section>
     </main>
@@ -263,206 +154,210 @@
     <footer>
         <p>&copy; 2026 VALVE HUB — Инструменты для игроков и трейдеров CS2, Dota 2 и TF2</p>
     </footer>
-
     <script>
-        // Состояние
-        let selectedItems = [];
-        let activeCompareItem = null;
+        let ALL_HEROES = [];
+        let pickedEnemies = [];
+
+        const RU_ALIASES = {
+            "antimage": "Антимаг", "axe": "Акс", "bane": "Бейн", "bloodseeker": "Бладсикер",
+            "crystal_maiden": "ЦМка", "drow_ranger": "Дровка", "earthshaker": "Шейкер",
+            "juggernaut": "Джаггернаут", "mirana": "Мирана", "morphling": "Морф",
+            "nevermore": "СФ Shadow Fiend", "phantom_lancer": "ПЛ Фантом Лансер", "puck": "Пак",
+            "pudge": "Пудж Падж", "razor": "Разор", "sand_king": "СК Сэнд Кинг",
+            "storm_spirit": "Шторм", "sven": "Свен", "tiny": "Тини", "vengefulspirit": "Венга",
+            "windrunner": "ВРка Виндрейнджер", "zuus": "Зевс", "kunkka": "Кунка",
+            "lina": "Лина", "lion": "Лион", "shadow_shaman": "Шаман", "slardar": "Слардар",
+            "tidehunter": "Тайд", "witch_doctor": "ВД Вич Доктор", "lich": "Лич",
+            "riki": "Рики", "enigma": "Энигма", "tinker": "Тинкер", "sniper": "Снайпер",
+            "necrolyte": "Некрофос", "warlock": "Варлок", "beastmaster": "Бистмастер",
+            "queenofpain": "Квопа", "venomancer": "Веномансер", "faceless_void": "Войд",
+            "skeleton_king": "ВК Врейс Кинг", "death_prophet": "ДП Банша", "phantom_assassin": "ПА Мортра",
+            "pugna": "Пугна", "templar_assassin": "ТА Темпларка", "viper": "Вайпер",
+            "luna": "Луна", "dragon_knight": "ДК Драгон Найт", "dazzle": "Даззл",
+            "rattletrap": "Клокверк", "leshrac": "Лешрак", "furion": "Фурион",
+            "life_stealer": "Гуля Найкс", "dark_seer": "Дарк Сир", "clinkz": "Клинкз Боник",
+            "omniknight": "Омник", "enchantress": "Энча", "huskar": "Хускар",
+            "night_stalker": "Баланар НС", "broodmother": "Бруда", "bounty_hunter": "БХ",
+            "weaver": "Вивер", "jakiro": "Джакиро", "batrider": "Бэтрайдер",
+            "chen": "Чен", "spectre": "Спектра", "ancient_apparition": "Аппарат",
+            "doom_bringer": "Дум", "ursa": "Урса", "spirit_breaker": "Бара",
+            "gyrocopter": "Гирокоптер", "alchemist": "Алхимик", "invoker": "Инвокер",
+            "silencer": "Сайленсер", "obsidian_destroyer": "ОД", "lycan": "Ликан",
+            "brewmaster": "Брюмастер", "shadow_demon": "ШД", "lone_druid": "Лон Друид",
+            "chaos_knight": "ЦК Хаос Найт", "meepo": "Мипо", "treant": "Трент",
+            "ogre_magi": "Огр", "undying": "Зомби Андаинг", "rubick": "Рубик",
+            "disruptor": "Дизраптор", "nyx_assassin": "Никс", "naga_siren": "Нага",
+            "keeper_of_the_light": "Котл", "wisp": "Висп Ио", "visage": "Визаж",
+            "slark": "Сларк", "medusa": "Медуза", "troll_warlord": "Тролль",
+            "centaur": "Кентавр", "magnataur": "Магнус", "shredder": "Тимбер",
+            "bristleback": "Бристлбек", "tusk": "Тускар", "skywrath_mage": "Скаймаг",
+            "abaddon": "Абаддон", "elder_titan": "Элдер Титан", "legion_commander": "Легионка ЛК",
+            "techies": "Течис Минер", "ember_spirit": "Эмбер", "earth_spirit": "Земеля",
+            "abyssal_underlord": "Андерлорд", "terrorblade": "ТБ Террорблейд", "phoenix": "Феникс",
+            "oracle": "Оракл", "winter_wyvern": "Виверна", "arc_warden": "Арк Варден",
+            "monkey_king": "МК Манки Кинг", "dark_willow": "Виллоу Фея", "pangolier": "Пангольер",
+            "grimstroke": "Гримстрок", "hoodwink": "Белка Худвинк", "void_spirit": "Войд Спирит",
+            "snapfire": "Бабка Снапфаер", "mars": "Марс", "dawnbreaker": "ДБ Валора",
+            "marci": "Марси", "primal_beast": "Праймал Бист", "muerta": "Муэрта",
+            "ringmaster": "Рингмастер", "kez": "Кез"
+        };
+
+        const RULES = [
+            { enemies: ["phantom_assassin","windrunner","riki","arc_warden","brewmaster","butterfly"], item: "Monkey King Bar (MKB)", why: "Пробивает уклонение и промахи", heroes: ["Axe", "Razor", "Lina", "Primal Beast", "Mars"] },
+            { enemies: ["bristleback","huskar","spectre","phantom_assassin","tidehunter","dragon_knight","timbersaw","shredder","viper"], item: "Silver Edge", why: "Отключает смертоносные пассивки (Break)", heroes: ["Viper", "Shadow Demon", "Doom", "Slark", "Necrophos"] },
+            { enemies: ["huskar","necrolyte","alchemist","morphling","pudge","dragon_knight","life_stealer","bristleback","io","wisp","abaddon"], item: "Spirit Vessel / Skadi / Shiva", why: "Режет сильный отхил и регенерацию", heroes: ["Ancient Apparition", "Doom", "Viper", "Necrophos", "Venomancer"] },
+            { enemies: ["phantom_lancer","naga_siren","chaos_knight","meepo","broodmother","terrorblade"], item: "Mjollnir / Battle Fury / Radiance", why: "Стирает иллюзии и призывных существ", heroes: ["Earthshaker", "Sven", "Leshrac", "Axe", "Underlord"] },
+            { enemies: ["necrolyte","pugna","windrunner","ursa","omnknnight","omniknight","abaddon","death_prophet","ember_spirit"], item: "Nullifier", why: "Снимает Ghost, Eul, Windrun и сейвы", heroes: ["Shadow Demon", "Oracle", "Doom", "Invoker", "Riki"] },
+            { enemies: ["invoker","zuus","tinker","skywrath_mage","leshrac","lina","lion","shadow_shaman","earthshaker","sand_king"], item: "Black King Bar / Pipe of Insight", why: "Защита от прокаста и длительного контроля", heroes: ["Anti-Mage", "Lifestealer", "Juggernaut", "Puck", "Nyx Assassin"] },
+            { enemies: ["riki","clinkz","bounty_hunter","nyx_assassin","weaver","mirana","invoker","slark"], item: "Dust / Sentry / Gem of True Sight", why: "Контроль невидимости на карте и в драке", heroes: ["Slardar", "Bounty Hunter", "Zeus", "Spirit Breaker", "Bloodseeker"] },
+            { enemies: ["legion_commander","axe","pudge","faceless_void","bane","batrider","bloodseeker"], item: "Eul's Scepter / Linken's Sphere / Lotus", why: "Сбивает инициацию, дуэль и фокус-ульт", heroes: ["Oracle", "Shadow Demon", "Dazzle", "Vengeful Spirit", "Winter Wyvern"] },
+            { enemies: ["medusa","wraith_king","skeleton_king","storm_spirit","leshrac","morphling"], item: "Diffusal Blade / Disperser", why: "Выжигает ману и лишает способностей", heroes: ["Anti-Mage", "Nyx Assassin", "Invoker", "Phantom Lancer", "Lion"] }
+        ];
+
+        async function loadAllHeroes() {
+            const cached = localStorage.getItem("vh_dota_heroes_v1");
+            if (cached) {
+                try { ALL_HEROES = JSON.parse(cached); } catch (e) {}
+            }
+            if (!ALL_HEROES.length) {
+                try {
+                    const r = await fetch("https://opendota.com");
+                    const raw = await r.json();
+                    ALL_HEROES = raw.map(h => {
+                        const slug = h.name.replace("npc_dota_hero_", "");
+                        return {
+                            id: h.id,
+                            slug,
+                            name: h.localized_name,
+                            ru: RU_ALIASES[slug] || "",
+                            attr: h.primary_attr,
+                            roles: h.roles || [],
+                            icon: "https://steamstatic.com" + h.icon
+                        };
+                    }).sort((a, b) => a.name.localeCompare(b.name));
+                    localStorage.setItem("vh_dota_heroes_v1", JSON.stringify(ALL_HEROES));
+                } catch (e) {
+                    ALL_HEROES = Object.entries(RU_ALIASES).map(([slug, ru], i) => ({
+                        id: i + 1, slug, name: slug.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()), ru, attr: "all", roles: [], icon: ""
+                    }));
+                }
+            }
+            renderSlots();
+            renderPool();
+        }
+
+        function renderSlots() {
+            const box = document.getElementById("enemy-slots");
+            let html = "";
+            for (let i = 0; i < 5; i++) {
+                const h = pickedEnemies[i];
+                if (h) {
+                    html += `<div class="enemy-slot filled">
+                        <button class="remove-hero" onclick="removeEnemy(${i})">✕</button>
+                        ${h.icon ? `<img src="${h.icon}" alt="" style="width:28px;height:28px;margin-bottom:4px;">` : ""}
+                        <b style="font-size:13px;">${h.name}</b>
+                        <small style="color:var(--text-muted);font-size:10px;">${h.ru.split(" ")[0] || ""}</small>
+                    </div>`;
+                } else {
+                    html += `<div class="enemy-slot"><span style="color:var(--text-muted);font-size:12px;">Слот #${i + 1}</span></div>`;
+                }
+            }
+            box.innerHTML = html;
+            analyzeDraft();
+        }
+
+        function renderPool() {
+            const q = document.getElementById("hero-search").value.trim().toLowerCase();
+            const pickedSlugs = new Set(pickedEnemies.map(x => x.slug));
+            const filtered = ALL_HEROES.filter(h =>
+                h.name.toLowerCase().includes(q) || h.ru.toLowerCase().includes(q) || h.slug.includes(q)
+            );
+            document.getElementById("hero-pool").innerHTML = filtered.map(h => `
+                <button class="hero-chip ${pickedSlugs.has(h.slug) ? "picked" : ""}" onclick="pickEnemy('${h.slug}')" style="display:inline-flex;align-items:center;gap:6px;">
+                    ${h.icon ? `<img src="${h.icon}" alt="" style="width:18px;height:18px;">` : ""}
+                    <span>${h.name}</span>
+                </button>
+            `).join("");
+        }
+
+        function pickEnemy(slug) {
+            if (pickedEnemies.length >= 5 || pickedEnemies.some(x => x.slug === slug)) return;
+            const hero = ALL_HEROES.find(x => x.slug === slug);
+            if (hero) {
+                pickedEnemies.push(hero);
+                renderSlots();
+                renderPool();
+            }
+        }
+
+        function removeEnemy(idx) {
+            pickedEnemies.splice(idx, 1);
+            renderSlots();
+            renderPool();
+        }
+
+        function analyzeDraft() {
+            const hBox = document.getElementById("counter-heroes-list");
+            const iBox = document.getElementById("counter-items-list");
+            if (!pickedEnemies.length) {
+                hBox.innerHTML = '<div style="color:var(--text-muted);font-size:13px;">Выберите хотя бы одного вражеского героя выше.</div>';
+                iBox.innerHTML = '<div style="color:var(--text-muted);font-size:13px;">Список ключевых слотов появится автоматически.</div>';
+                return;
+            }
+
+            const heroScores = {};
+            const itemRecs = [];
+
+            pickedEnemies.forEach(enemy => {
+                RULES.forEach(rule => {
+                    if (rule.enemies.includes(enemy.slug)) {
+                        itemRecs.push({ item: rule.item, target: enemy.name, why: rule.why });
+                        rule.heroes.forEach(counterName => {
+                            if (!heroScores[counterName]) heroScores[counterName] = { score: 0, targets: [] };
+                            heroScores[counterName].score += 1;
+                            if (!heroScores[counterName].targets.includes(enemy.name)) {
+                                heroScores[counterName].targets.push(enemy.name);
+                            }
+                        });
+                    }
+                });
+            });
+
+            const sortedHeroes = Object.entries(heroScores)
+                .sort((a, b) => b[1].score - a[1].score)
+                .slice(0, 6);
+
+            hBox.innerHTML = sortedHeroes.length ? sortedHeroes.map(([name, info]) =>
+                '<div class="rec-card">' +
+                    '<div class="rec-head"><b>' + name + '</b><span class="score-pill">Контрит: ' + info.targets.length + ' пик(а)</span></div>' +
+                    '<div style="font-size:12px;color:var(--text-muted);">Эффективен против: <b>' + info.targets.join(", ") + '</b></div>' +
+                '</div>'
+            ).join("") : '<div style="color:var(--text-muted);font-size:13px;">Добавьте ещё 1–2 героя врага для точного расчёта контрпиков.</div>';
+
+            const mergedItems = {};
+            itemRecs.forEach(r => {
+                if (!mergedItems[r.item]) mergedItems[r.item] = { targets: [], why: r.why };
+                if (!mergedItems[r.item].targets.includes(r.target)) mergedItems[r.item].targets.push(r.target);
+            });
+
+            const itemsArr = Object.entries(mergedItems);
+            iBox.innerHTML = itemsArr.length ? itemsArr.map(([item, info]) =>
+                '<div class="rec-card">' +
+                    '<div class="rec-head"><b>' + item + '</b><span class="item-pill">Против: ' + info.targets.join(", ") + '</span></div>' +
+                    '<div style="font-size:12px;color:var(--text-muted);">' + info.why + '</div>' +
+                '</div>'
+            ).join("") : '<div style="color:var(--text-muted);font-size:13px;">Универсальный билд: Black King Bar + Force Staff / Glimmer Cape для саппортов.</div>';
+        }
 
         window.onload = function() {
-            // Слушатели для инпутов
-            const inputs = ['hero-hp', 'hero-armor', 'base-mag-res', 'extra-mag-res', 'use-vanguard', 'incoming-dmg', 'dmg-type'];
-            inputs.forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.addEventListener('input', calcAll);
-                if (el) el.addEventListener('change', calcAll);
-            });
-
-            calcAll();
-        };
-
-        // Переключение предметов в Блоке 1
-        window.toggleItem = function(item) {
-            const el = event.target;
-            if (el.classList.contains('active')) {
-                el.classList.remove('active');
-                el.style.borderColor = 'var(--border)';
-                selectedItems = selectedItems.filter(i => i !== item);
-            } else {
-                el.classList.add('active');
-                el.style.borderColor = 'var(--accent)';
-                selectedItems.push(item);
-            }
-            updateItemDisplay();
-            calcAll();
-        };
-
-        function updateItemDisplay() {
-            const map = { cloak: 'Cloak (+20%)', pipe: 'Pipe (+30%)', shroud: 'Eternal Shroud (+35%)', glimmer: 'Glimmer (+25%)' };
-            const display = document.getElementById('selected-items-display');
-            if (selectedItems.length === 0) {
-                display.textContent = 'Предметы не выбраны';
-            } else {
-                display.textContent = 'Выбрано: ' + selectedItems.map(i => map[i]).join(', ');
-            }
-        }
-
-        // Основная математика
-        function getStats(hp, armor, baseMagRes, extraMagRes, useVanguard) {
-            // Физическое сопротивление
-            let physRes = (0.06 * armor) / (1 + 0.06 * Math.abs(armor));
-            if (physRes > 1) physRes = 1; // Ограничение для очень большой брони (недостижимо, но на всякий)
-            
-            // EHP физическое
-            let physEhp = hp / (1 - physRes);
-            if (useVanguard) {
-                // Vanguard: блокирует 70 урона с шансом 60% (в среднем 42 урона за удар)
-                // Но для EHP это сложно считать, поэтому упростим:
-                // Просто добавим 10% к эффективному HP (грубая оценка)
-                physEhp *= 1.1;
-            }
-
-            // Магическое сопротивление
-            let totalMagRes = 1;
-            const itemMags = selectedItems.map(i => {
-                if (i === 'cloak') return 0.20;
-                if (i === 'pipe') return 0.30;
-                if (i === 'shroud') return 0.35;
-                if (i === 'glimmer') return 0.25;
-                return 0;
-            });
-
-            // Формула: 1 - ((1 - base) * (1 - extra) * (1 - item1) * ...)
-            let magRes = 1 - (1 - baseMagRes / 100) * (1 - extraMagRes / 100);
-            itemMags.forEach(m => {
-                magRes = magRes * (1 - m);
-            });
-            totalMagRes = 1 - magRes;
-
-            let magEhp = hp / (1 - totalMagRes);
-            if (magEhp < hp) magEhp = hp; // Защита от багов
-
-            return {
-                physRes: physRes,
-                magRes: totalMagRes,
-                physEhp: physEhp,
-                magEhp: magEhp,
-                hp: hp,
-                armor: armor,
-                baseMagRes: baseMagRes,
-                extraMagRes: extraMagRes,
-                useVanguard: useVanguard
+            document.getElementById("btn-clear-draft").onclick = () => { pickedEnemies = []; renderSlots(); renderPool(); };
+            document.getElementById("btn-copy-draft").onclick = () => {
+                const items = Array.from(document.querySelectorAll("#counter-items-list b")).map(el => el.textContent);
+                if (items.length) navigator.clipboard.writeText("Против их пика обязательно берём: " + items.join(", "));
             };
-        }
-
-        // Обновление всего
-        function calcAll() {
-            const hp = parseFloat(document.getElementById('hero-hp').value) || 100;
-            const armor = parseFloat(document.getElementById('hero-armor').value) || 0;
-            const baseMag = parseFloat(document.getElementById('base-mag-res').value) || 0;
-            const extraMag = parseFloat(document.getElementById('extra-mag-res').value) || 0;
-            const useVanguard = document.getElementById('use-vanguard').checked;
-
-            const stats = getStats(hp, armor, baseMag, extraMag, useVanguard);
-
-            // Вывод EHP
-            document.getElementById('phys-ehp').textContent = Math.round(stats.physEhp);
-            document.getElementById('mag-ehp').textContent = Math.round(stats.magEhp);
-            
-            // Проценты
-            document.getElementById('phys-res-pct').textContent = (stats.physRes * 100).toFixed(1) + '%';
-            document.getElementById('mag-res-pct').textContent = (stats.magRes * 100).toFixed(1) + '%';
-
-            // Полоски
-            document.getElementById('phys-bar').style.width = Math.min(100, Math.max(0, stats.physRes * 100)) + '%';
-            document.getElementById('mag-bar').style.width = Math.min(100, Math.max(0, stats.magRes * 100)) + '%';
-
-            // Пересчет сравнения, если выбран предмет
-            if (activeCompareItem) {
-                updateCompare(activeCompareItem, stats);
-            }
-
-            // Пересчет входящего урона
-            calcIncoming(stats);
-        }
-
-        // Блок 2: Сравнение
-        window.selectItem = function(item) {
-            activeCompareItem = item;
-            
-            document.querySelectorAll('.compare-card').forEach(c => c.classList.remove('active'));
-            const el = event.currentTarget;
-            if (el) el.classList.add('active');
-
-            const hp = parseFloat(document.getElementById('hero-hp').value) || 100;
-            const armor = parseFloat(document.getElementById('hero-armor').value) || 0;
-            const baseMag = parseFloat(document.getElementById('base-mag-res').value) || 0;
-            const extraMag = parseFloat(document.getElementById('extra-mag-res').value) || 0;
-            const useVanguard = document.getElementById('use-vanguard').checked;
-
-            const currentStats = getStats(hp, armor, baseMag, extraMag, useVanguard);
-            updateCompare(item, currentStats);
+            loadAllHeroes();
         };
-
-        function updateCompare(item, currentStats) {
-            const hp = currentStats.hp;
-            const armor = currentStats.armor;
-            const baseMag = currentStats.baseMagRes;
-            const extraMag = currentStats.extraMagRes;
-            const vanguard = currentStats.useVanguard;
-
-            let newHp = hp;
-            let newArmor = armor;
-            let newBaseMag = baseMag;
-            let newExtraMag = extraMag;
-
-            if (item === 'heart') newHp += 900;
-            else if (item === 'assault') newArmor += 15;
-            else if (item === 'shiva') newArmor += 16;
-            else if (item === 'shroud') { newHp += 250; newExtraMag += 35; }
-
-            const newStats = getStats(newHp, newArmor, newBaseMag, newExtraMag, vanguard);
-            
-            const physDiff = newStats.physEhp - currentStats.physEhp;
-            const physPct = (physDiff / currentStats.physEhp * 100).toFixed(1);
-            
-            const magDiff = newStats.magEhp - currentStats.magEhp;
-            const magPct = (magDiff / currentStats.magEhp * 100).toFixed(1);
-
-            const el = document.getElementById('stat-' + item);
-            if (el) {
-                el.innerHTML = `
-                    Физ. EHP: <span class="text-green">+${Math.round(physDiff)} (+${physPct}%)</span><br>
-                    Маг. EHP: <span class="text-green">+${Math.round(magDiff)} (+${magPct}%)</span>
-                `;
-            }
-        }
-
-        // Блок 3: Входящий урон
-        function calcIncoming(stats) {
-            const dmg = parseFloat(document.getElementById('incoming-dmg').value) || 0;
-            const type = document.getElementById('dmg-type').value;
-
-            let realDmg = 0;
-            if (type === 'phys') {
-                let reduction = stats.physRes;
-                if (stats.useVanguard) reduction += 0.05; // Упрощенный блок
-                reduction = Math.min(0.95, Math.max(-1, reduction)); // Ограничения
-                realDmg = dmg * (1 - reduction);
-            } else if (type === 'mag') {
-                realDmg = dmg * (1 - stats.magRes);
-            } else {
-                realDmg = dmg; // Pure
-            }
-
-            realDmg = Math.max(0, realDmg);
-            const hits = Math.floor(stats.hp / realDmg);
-
-            document.getElementById('real-dmg').textContent = Math.round(realDmg);
-            document.getElementById('hits-survived').textContent = hits;
-        }
     </script>
-    
     <script src="nav.js"></script>
 </body>
 </html>
