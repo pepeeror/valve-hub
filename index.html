@@ -4,9 +4,81 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VALVE HUB — Инструменты для трейдеров CS2, Dota 2 и TF2</title>
-    <meta name="description" content="Калькуляторы пополнения Steam, комиссий, конвертер валют, контракты CS2, конфиги, оценка инвентаря, тайминги Dota 2 и PRO-сканеры.">
+    <meta name="description" content="Калькуляторы пополнения Steam, комиссий, конвертер валют BYN/RUB/USD, контракты CS2, оценка инвентаря, тайминги Dota 2 и живой Steam XML сканер.">
     <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://googleapis.com" rel="stylesheet">
+    <style>
+        .quick-scanner {
+            max-width: 760px;
+            margin: 0 auto 28px;
+            padding: 18px 20px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 14px;
+        }
+        .quick-scanner-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .quick-scanner-input {
+            flex: 1;
+            min-width: 220px;
+            padding: 11px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(15, 18, 25, 0.85);
+            color: #fff;
+            font-size: 14px;
+            outline: none;
+        }
+        .quick-scanner-input:focus {
+            border-color: var(--accent, #3b82f6);
+        }
+        .quick-scanner-btn {
+            padding: 11px 18px;
+            border-radius: 10px;
+            border: none;
+            background: var(--accent, #3b82f6);
+            color: #fff;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .quick-scanner-result {
+            margin-top: 14px;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+            padding-top: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .qs-user {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .qs-avatar {
+            width: 52px;
+            height: 52px;
+            border-radius: 10px;
+            object-fit: cover;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .qs-badges {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 12px;
+        }
+        .qs-pill {
+            padding: 4px 9px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.06);
+        }
+    </style>
 </head>
 <body>
 
@@ -21,6 +93,26 @@
         <section class="hero">
             <h1>Инструменты для трейдеров и игроков Valve</h1>
             <p>Профессиональные калькуляторы для расчета комиссий Steam, выгодного пополнения кошелька и анализа игр.</p>
+        </section>
+
+        <!-- Быстрый сканер профиля Steam XML -->
+        <section class="quick-scanner">
+            <div class="quick-scanner-row">
+                <input type="text" id="qs-input" class="quick-scanner-input" placeholder="Вставьте SteamID64, Friend ID, ник или ссылку на профиль Steam...">
+                <button type="button" id="qs-btn" class="quick-scanner-btn">Проверить профиль</button>
+            </div>
+            <div id="qs-status" style="margin-top:8px; font-size:13px; color:#9ca3af;"></div>
+            <div id="qs-result" class="quick-scanner-result">
+                <div class="qs-user">
+                    <img id="qs-avatar" class="qs-avatar" src="" alt="Avatar">
+                    <div>
+                        <div style="font-weight:700; font-size:15px;" id="qs-name"></div>
+                        <div style="font-size:12px; color:#9ca3af;" id="qs-ids"></div>
+                    </div>
+                </div>
+                <div class="qs-badges" id="qs-badges"></div>
+                <a id="qs-inv-link" href="inventory-value.html" class="btn" style="padding:8px 14px; font-size:13px;">Оценить инвентарь →</a>
+            </div>
         </section>
 
         <div class="filters" id="filters">
@@ -112,8 +204,8 @@
             <!-- Dota 2 -->
             <div class="card" data-game="dota">
                 <div class="card-header"><span class="badge badge-dota">Dota 2</span></div>
-                <h3 class="card-title">Инструменты Dota 2 (ММР и бинды)</h3>
-                <p class="card-desc">Калькулятор ММР до следующего ранга, расчёт винрейта и конструктор файла autoexec.cfg с биндами камеры на руны.</p>
+                <h3 class="card-title">Инструменты Dota 2 и Сканер</h3>
+                <p class="card-desc">Сканер профиля Steam, калькулятор ММР, расчёт винрейта и конструктор файла autoexec.cfg с биндами камеры на руны.</p>
                 <a href="dota2-tools.html" class="btn">Открыть инструменты</a>
             </div>
 
@@ -176,9 +268,48 @@
                     });
                 });
             });
+
+            const API_BASE = "https://" + "valvehub-api.pepeeror.workers.dev";
+            const qsInput = document.getElementById('qs-input');
+            const qsBtn = document.getElementById('qs-btn');
+            const qsStatus = document.getElementById('qs-status');
+            const qsResult = document.getElementById('qs-result');
+
+            async function runQuickScan() {
+                const val = qsInput.value.trim();
+                if (!val) return;
+                qsStatus.textContent = "⏳ Сканируем профиль Steam...";
+                qsResult.style.display = "none";
+                try {
+                    const res = await fetch(`${API_BASE}/api/steam-player?id=${encodeURIComponent(val)}`);
+                    const data = await res.json();
+                    if (!data.ok) {
+                        qsStatus.textContent = "⚠️ " + (data.error || "Профиль не найден");
+                        return;
+                    }
+                    qsStatus.textContent = "";
+                    document.getElementById('qs-avatar').src = data.avatar || "";
+                    document.getElementById('qs-name').textContent = data.name;
+                    document.getElementById('qs-ids').textContent = `SteamID64: ${data.steamid64} • Friend ID: ${data.account_id}`;
+                    const vacText = data.vac_banned ? "🚫 VAC BAN" : "✅ VAC: Чисто";
+                    const tradeText = data.trade_ban === "None" ? "✅ Трейд: Открыт" : `⚠️ Трейд: ${data.trade_ban}`;
+                    const privText = data.privacy === "public" ? "🌍 Открытый" : "🔒 Закрытый";
+                    const sinceText = data.member_since ? `📅 С ${data.member_since}` : "";
+                    document.getElementById('qs-badges').innerHTML = [privText, vacText, tradeText, sinceText]
+                        .filter(Boolean)
+                        .map(t => `<span class="qs-pill">${t}</span>`)
+                        .join("");
+                    document.getElementById('qs-inv-link').href = `inventory-value.html?id=${data.steamid64}`;
+                    qsResult.style.display = "flex";
+                } catch (e) {
+                    qsStatus.textContent = "⚠️ Ошибка соединения с сервером API";
+                }
+            }
+
+            qsBtn.addEventListener('click', runQuickScan);
+            qsInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') runQuickScan(); });
         });
     </script>
-    
     <script src="nav.js"></script>
 </body>
 </html>
