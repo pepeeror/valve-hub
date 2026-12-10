@@ -124,7 +124,21 @@
         <div style="margin-bottom: 30px;">
             <h1 style="font-size: 28px; margin-bottom: 10px;">Инструменты Dota 2</h1>
             <p style="color: var(--text-muted);">Калькулятор ММР, анализ винрейта и генератор конфигурации.</p>
-        </div>
+        </div>      
+        <!-- БЛОК 0: Быстрый сканер профиля Steam -->
+        <section class="calculator-section">
+            <h2 class="calc-title">🔍 Сканер профиля Steam</h2>
+            <div class="form-row">
+                <div class="form-group" style="flex: 3;">
+                    <input type="text" id="dota-steam-input" placeholder="Введите SteamID64, Friend ID, ник или ссылку на профиль...">
+                </div>
+                <div class="form-group" style="flex: 1;">
+                    <button type="button" id="dota-steam-btn" class="btn" style="width: 100%; height: 100%;">Проверить</button>
+                </div>
+            </div>
+            <div id="dota-steam-res" style="margin-top: 12px; font-size: 14px; color: var(--text-muted);"></div>
+        </section>
+
 
         <!-- БЛОК 1: Калькулятор ММР -->
         <section class="calculator-section">
@@ -501,6 +515,40 @@
             calcMMR();
             calcWinrate('percent');
             generateDotaCfg();
+                        const API_BASE = "https://" + "valvehub-api.pepeeror.workers.dev";
+            const stBtn = document.getElementById('dota-steam-btn');
+            const stInp = document.getElementById('dota-steam-input');
+            const stRes = document.getElementById('dota-steam-res');
+
+            async function checkDotaSteam() {
+                const val = stInp.value.trim();
+                if (!val) return;
+                stRes.innerHTML = '⏳ Загружаем профиль Steam...';
+                try {
+                    const r = await fetch(`${API_BASE}/api/steam-player?id=${encodeURIComponent(val)}`);
+                    const d = await r.json();
+                    if (!d.ok) {
+                        stRes.innerHTML = `⚠️ ${d.error || 'Профиль не найден'}`;
+                        return;
+                    }
+                    stRes.innerHTML = `
+                        <div style="display:flex;align-items:center;gap:14px;background:var(--bg-input);padding:12px;border-radius:10px;border:1px solid var(--border);flex-wrap:wrap;">
+                            <img src="${d.avatar}" alt="" style="width:48px;height:48px;border-radius:8px;">
+                            <div style="flex:1;min-width:180px;">
+                                <div style="font-weight:700;color:#fff;">${d.name}</div>
+                                <div style="font-size:12px;">Friend ID: <b>${d.account_id}</b> • SteamID64: ${d.steamid64}</div>
+                            </div>
+                            <div style="font-size:12px;">
+                                ${d.vac_banned ? '🚫 VAC BAN' : '✅ VAC: Чисто'} • ${d.privacy === 'public' ? '🌍 Открыт' : '🔒 Закрыт'}
+                            </div>
+                        </div>`;
+                } catch (e) {
+                    stRes.innerHTML = '⚠️ Ошибка связи с API';
+                }
+            }
+            stBtn.addEventListener('click', checkDotaSteam);
+            stInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') checkDotaSteam(); });
+
         };
     </script>
     
