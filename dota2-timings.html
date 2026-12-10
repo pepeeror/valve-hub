@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Тактический Радар и Тайминги Dota 2 (Карта, Рошан, Терзатель, Стаки) | VALVE HUB</title>
-    <meta name="description" content="Интерактивная карта Dota 2, тайминги All Pick и Turbo, копирование тайминга Рошана в чат, оба Терзателя и тренажёр стаков.">
+    <title>Тактический Радар Dota 2 — Карта, Рошан и Терзатели | VALVE HUB</title>
+    <meta name="description" content="Интерактивный тактический радар Dota 2: живая карта рун и боссов, режимы All Pick и Turbo, трекер Рошана и обоих Терзателей с копированием в чат.">
     <link rel="stylesheet" href="style.css">
     <link href="https://googleapis.com" rel="stylesheet">
     <style>
@@ -42,14 +42,10 @@
             box-shadow: 0 0 12px rgba(245, 158, 11, 0.7); transform: translate(-50%, -50%) scale(1.12);
         }
         .map-pin.rosh-on { background: rgba(239, 68, 68, 0.28); border-color: var(--red); color: #fff; }
-        .boss-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-        @media (max-width: 780px) { .boss-cards { grid-template-columns: 1fr; } }
+        .boss-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
         .boss-panel { background: var(--bg-input); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
         .p-track { height: 10px; background: #090d14; border-radius: 999px; overflow: hidden; margin: 10px 0; border: 1px solid var(--border); }
         .p-fill { height: 100%; width: 0%; transition: width 0.3s linear; }
-        .stack-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; margin-top: 12px; }
-        .s-card { background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
-        .s-badge { display: inline-block; padding: 2px 7px; border-radius: 5px; font-family: monospace; font-weight: 800; font-size: 12px; background: rgba(59,130,246,0.2); color: var(--accent); }
     </style>
 </head>
 <body>
@@ -62,8 +58,8 @@
 
     <main>
         <div style="margin-bottom: 20px;">
-            <h1 style="font-size: 28px; margin-bottom: 6px;">🎯 Тактический радар и тайминги Dota 2</h1>
-            <p style="color: var(--text-muted);">Интерактивная карта рун и боссов, режимы All Pick / Turbo, копирование таймингов в чат и тренажёр стаков.</p>
+            <h1 style="font-size: 28px; margin-bottom: 6px;">🎯 Тактический радар Dota 2</h1>
+            <p style="color: var(--text-muted);">Интерактивная карта рун и боссов, режимы All Pick / Turbo и командный контроль Рошана и обоих Терзателей.</p>
         </div>
 
         <!-- БЛОК 1: Тактический радар с SVG-картой -->
@@ -94,8 +90,6 @@
                     <div class="pill-row">
                         <button class="chip-btn active" data-mode="ap" onclick="setMode('ap', this)">All Pick</button>
                         <button class="chip-btn" data-mode="turbo" onclick="setMode('turbo', this)">⚡ Turbo</button>
-                        <button class="chip-btn active" data-side="radiant" onclick="setSide('radiant', this)">🟢 Свет</button>
-                        <button class="chip-btn" data-side="dire" onclick="setSide('dire', this)">🔴 Тьма</button>
                         <button class="chip-btn active" data-role="supp" onclick="setRole('supp', this)">🛡️ Саппорт</button>
                         <button class="chip-btn" data-role="core" onclick="setRole('core', this)">⚔️ Кор</button>
                         <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;margin-left:auto;">
@@ -118,8 +112,8 @@
                             <line x1="35" y1="325" x2="325" y2="35" stroke="#1e293b" stroke-width="14" stroke-linecap="round"/>
                             <line x1="25" y1="25" x2="335" y2="335" stroke="rgba(59,130,246,0.32)" stroke-width="20"/>
                         </svg>
-                        <div class="map-pin" id="p-torm-nw" style="top:11%;left:14%;">💎 Терзатель СЗ</div>
-                        <div class="map-pin" id="p-torm-se" style="top:89%;left:86%;">💎 Терзатель ЮВ</div>
+                        <div class="map-pin" id="p-torm-nw" style="top:10%;left:15%;">💎 Терзатель СЗ</div>
+                        <div class="map-pin" id="p-torm-se" style="top:90%;left:85%;">💎 Терзатель ЮВ</div>
                         <div class="map-pin" id="p-rosh-top" style="top:24%;left:28%;">🐉 Рошан Верх</div>
                         <div class="map-pin rosh-on" id="p-rosh-bot" style="top:76%;left:72%;">🐉 Рошан Низ</div>
                         <div class="map-pin" id="p-wis-top" style="top:19%;left:11%;">📘 Мудрость</div>
@@ -131,89 +125,83 @@
                         <div class="map-pin" id="p-bounty-top" style="top:46%;left:22%;">💰 Баунти</div>
                         <div class="map-pin" id="p-bounty-bot" style="top:54%;left:78%;">💰 Баунти</div>
                     </div>
-                    <div style="text-align:center;font-size:11px;color:var(--text-muted);margin-top:8px;">
-                        Клавиши: <b>Пробел</b> — старт/пауза • <b>R</b> — Рошан • <b>T</b> — Терзатель
+                    <div style="text-align:center;font-size:11px;color:var(--text-muted);margin-top:7px;">
+                        Клавиши: <b>Пробел</b> — старт/пауза • <b>R</b> — Рошан • <b>1</b> — Терзатель СЗ • <b>2</b> — Терзатель ЮВ
                     </div>
                 </div>
             </div>
         </section>
 
-        <!-- БЛОК 2: Контроль Рошана и Терзателей -->
+        <!-- БЛОК 2: Командный штаб боссов (Рошан + Терзатель СЗ + Терзатель ЮВ) -->
         <section class="calculator-section">
-            <h2 class="calc-title">🐉 Блок 2: Контроль Рошана, Аегиса и Терзателей (с копированием в чат)</h2>
-            <div class="boss-cards">
+            <h2 class="calc-title">🐉 Блок 2: Штаб боссов — Рошан, Терзатель СЗ и Терзатель ЮВ</h2>
+            <div class="boss-grid-3">
                 <div class="boss-panel">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-                        <strong style="font-size:16px;">🛡️ Рошан и Аегис</strong>
-                        <select id="roshan-number" style="padding:6px 10px;width:auto;">
-                            <option value="1">1-й Рошан</option>
-                            <option value="2">2-й Рошан</option>
-                            <option value="3">3-й+ Рошан</option>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px;">
+                        <strong>🛡️ Рошан и Аегис</strong>
+                        <select id="ros-num" style="padding:4px 8px;width:auto;">
+                            <option value="1">1-й</option>
+                            <option value="2">2-й</option>
+                            <option value="3">3-й+</option>
                         </select>
                     </div>
-                    <div style="display:flex;gap:8px;margin-bottom:10px;">
-                        <button id="btn-roshan-now" class="btn" style="flex:2;background:var(--red);">☠️ Убит СЕЙЧАС (R)</button>
-                        <button id="btn-copy-rosh" class="btn" style="flex:1;background:rgba(59,130,246,0.18);color:var(--accent);">📋 В чат</button>
+                    <div style="display:flex;gap:6px;margin-bottom:8px;">
+                        <button id="b-ros-now" class="btn" style="flex:2;background:var(--red);padding:9px;">☠️ Убит (R)</button>
+                        <button id="b-ros-copy" class="chip-btn" style="flex:1;">📋 В чат</button>
                     </div>
-                    <div id="ros-info" style="font-size:13px;color:var(--text-muted);">Нажмите кнопку при убийстве — включится обратный отсчёт Аегиса и окна спавна.</div>
+                    <div id="ros-info" style="font-size:12px;color:var(--text-muted);">Ждём убийства Рошана...</div>
                     <div class="p-track"><div class="p-fill" id="ros-bar" style="background:linear-gradient(90deg,#10b981,#f59e0b,#ef4444);"></div></div>
-                    <div style="display:flex;justify-content:space-between;font-size:12px;">
-                        <span>Аегис: <b id="ros-aegis" style="color:var(--green);">—</b></span>
-                        <span>Окно: <b id="ros-min" style="color:var(--gold);">—</b></span>
-                        <span>100%: <b id="ros-max" style="color:var(--red);">—</b></span>
+                    <div style="display:flex;justify-content:space-between;font-size:11px;">
+                        <span>Аегис: <b id="r-aeg" style="color:var(--green);">—</b></span>
+                        <span>Окно: <b id="r-min" style="color:var(--gold);">—</b></span>
+                        <span>100%: <b id="r-max" style="color:var(--red);">—</b></span>
                     </div>
                 </div>
 
                 <div class="boss-panel">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-                        <strong style="font-size:16px;">💎 Терзатели (СЗ и ЮВ у порталов)</strong>
-                        <span id="torm-badge" style="font-size:12px;color:var(--accent);font-weight:700;">Спавн 15:00</span>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                        <strong>💎 Терзатель СЗ (Верх-Лево)</strong>
+                        <span id="t1-lbl" style="font-size:11px;color:var(--accent);font-weight:700;">15:00</span>
                     </div>
-                    <div style="display:flex;gap:8px;margin-bottom:10px;">
-                        <button id="btn-torm-now" class="btn" style="flex:2;background:#6366f1;">💥 Терзатель убит (T)</button>
-                        <button id="btn-copy-torm" class="btn" style="flex:1;background:rgba(99,102,241,0.18);color:#818cf8;">📋 В чат</button>
+                    <div style="display:flex;gap:6px;margin-bottom:8px;">
+                        <button id="b-t1-now" class="btn" style="flex:2;background:#6366f1;padding:9px;">💥 Убит (1)</button>
+                        <button id="b-t1-copy" class="chip-btn" style="flex:1;">📋 В чат</button>
                     </div>
-                    <div id="torm-info" style="font-size:13px;color:var(--text-muted);">Неподвижный босс у парных порталов: возвращает урон, даёт бесплатный Aghanim's Shard.</div>
-                    <div class="p-track"><div class="p-fill" id="torm-bar" style="background:#6366f1;"></div></div>
-                    <div style="display:flex;justify-content:space-between;font-size:12px;">
-                        <span>Убит в: <b id="torm-killed">—</b></span>
-                        <span>Возрождение: <b id="torm-next" style="color:#818cf8;">15:00</b></span>
+                    <div style="font-size:12px;color:var(--text-muted);">У парного портала СЗ (бесплатный Shard).</div>
+                    <div class="p-track"><div class="p-fill" id="t1-bar" style="background:#6366f1;"></div></div>
+                    <div style="display:flex;justify-content:space-between;font-size:11px;">
+                        <span>Убит: <b id="t1-kill">—</b></span>
+                        <span>Респавн: <b id="t1-next" style="color:#818cf8;">15:00</b></span>
                     </div>
                 </div>
-            </div>
-        </section>
-        <!-- БЛОК 3: Интерактивный тренажёр и планировщик стаков/отводов -->
-        <section class="calculator-section">
-            <h2 class="calc-title">🌲 Блок 3: Тренажёр стаков и планировщик линий</h2>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:14px;">
-                <div>
-                    <strong style="font-size:14px;">🎯 Тренажёр тайминга тычки (:45 → :53 / :55)</strong>
-                    <div id="drill-status" style="font-size:12px;color:var(--text-muted);margin-top:2px;">Нажмите «Старт теста» и бейте крипа ровно на <b>:53</b> (Свет) или <b>:54–:55</b> (Тьма).</div>
-                </div>
-                <div style="display:flex;align-items:center;gap:10px;">
-                    <span id="drill-clock" style="font-family:monospace;font-size:22px;font-weight:800;color:var(--accent);">00:45</span>
-                    <button id="btn-drill" class="btn" style="padding:8px 14px;font-size:13px;">▶ Старт теста</button>
-                </div>
-            </div>
 
-            <div class="pill-row">
-                <button class="chip-btn active" data-lane="all" onclick="setLane('all', this)">Все линии</button>
-                <button class="chip-btn" data-lane="safe" onclick="setLane('safe', this)">Лёгкая (Safe)</button>
-                <button class="chip-btn" data-lane="mid" onclick="setLane('mid', this)">Мид / Треугольник</button>
-                <button class="chip-btn" data-lane="off" onclick="setLane('off', this)">Сложная (Hard)</button>
+                <div class="boss-panel">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                        <strong>💎 Терзатель ЮВ (Низ-Право)</strong>
+                        <span id="t2-lbl" style="font-size:11px;color:var(--accent);font-weight:700;">15:00</span>
+                    </div>
+                    <div style="display:flex;gap:6px;margin-bottom:8px;">
+                        <button id="b-t2-now" class="btn" style="flex:2;background:#6366f1;padding:9px;">💥 Убит (2)</button>
+                        <button id="b-t2-copy" class="chip-btn" style="flex:1;">📋 В чат</button>
+                    </div>
+                    <div style="font-size:12px;color:var(--text-muted);">У парного портала ЮВ (бесплатный Shard).</div>
+                    <div class="p-track"><div class="p-fill" id="t2-bar" style="background:#6366f1;"></div></div>
+                    <div style="display:flex;justify-content:space-between;font-size:11px;">
+                        <span>Убит: <b id="t2-kill">—</b></span>
+                        <span>Респавн: <b id="t2-next" style="color:#818cf8;">15:00</b></span>
+                    </div>
+                </div>
             </div>
-            <div class="stack-card-grid" id="stack-grid"></div>
         </section>
     </main>
 
     <footer>
         <p>&copy; 2026 VALVE HUB — Инструменты для игроков и трейдеров CS2, Dota 2 и TF2</p>
     </footer>
-
     <script>
-        let sec = 0, timer = null, running = false, drillTimer = null;
-        let mode = "ap", side = "radiant", role = "supp", lane = "all";
-        let roshKill = null, tormKill = null, spokenKey = "";
+        let sec = 0, timer = null, running = false;
+        let mode = "ap", role = "supp";
+        let roshKill = null, t1Kill = null, t2Kill = null, spokenKey = "";
 
         const fmt = (n) => `${n < 0 ? "-" : ""}${String(Math.floor(Math.abs(n)/60)).padStart(2,"0")}:${String(Math.abs(n)%60).padStart(2,"0")}`;
         const nextStep = (t, step) => { const r = step - (t % step); return r === step ? step : r; };
@@ -227,16 +215,13 @@
 
         function shiftSec(d) { sec = Math.max(0, sec + d); updateAll(); }
         function setMode(m, btn) { mode = m; document.querySelectorAll("[data-mode]").forEach(b => b.classList.remove("active")); btn.classList.add("active"); updateAll(); }
-        function setSide(s, btn) { side = s; document.querySelectorAll("[data-side]").forEach(b => b.classList.remove("active")); btn.classList.add("active"); renderStacks(); updateAll(); }
         function setRole(r, btn) { role = r; document.querySelectorAll("[data-role]").forEach(b => b.classList.remove("active")); btn.classList.add("active"); updateAll(); }
-        function setLane(l, btn) { lane = l; document.querySelectorAll("[data-lane]").forEach(b => b.classList.remove("active")); btn.classList.add("active"); renderStacks(); }
-
         function pulsePin(id, on) { const el = document.getElementById(id); if (el) el.classList.toggle("pulse", on); }
 
         function updateAll() {
             document.getElementById("clock-txt").textContent = fmt(sec);
             document.getElementById("m-time").value = fmt(sec);
-            const isTurbo = mode === "turbo";
+            const isT = mode === "turbo";
             const isNight = Math.floor(sec / 300) % 2 === 1;
             const dn = document.getElementById("dn-txt");
             dn.textContent = isNight ? "🌙 Ночь • Рошан наверху (Тьма)" : "☀️ День • Рошан внизу (Свет)";
@@ -246,12 +231,14 @@
 
             const s = sec % 60;
             const toStack = s <= 53 ? 53 - s : 113 - s;
-            const toLotus = nextStep(sec, isTurbo ? 90 : 180);
-            const toWisdom = nextStep(sec, isTurbo ? 210 : 420);
+            const toLotus = nextStep(sec, isT ? 90 : 180);
+            const toWisdom = nextStep(sec, isT ? 210 : 420);
             const toRune = sec < 360 ? 360 - sec : nextStep(sec, 120);
-            const tormFirst = isTurbo ? 450 : 900, tormResp = isTurbo ? 450 : 600;
-            const toTorm = tormKill !== null ? Math.max(0, tormKill + tormResp - sec) : (sec < tormFirst ? tormFirst - sec : 0);
-            document.getElementById("torm-badge").textContent = `Спавн ${fmt(tormFirst)}`;
+            const tFirst = isT ? 450 : 900, tResp = isT ? 450 : 600;
+            const toT1 = t1Kill !== null ? Math.max(0, t1Kill + tResp - sec) : (sec < tFirst ? tFirst - sec : 0);
+            const toT2 = t2Kill !== null ? Math.max(0, t2Kill + tResp - sec) : (sec < tFirst ? tFirst - sec : 0);
+            document.getElementById("t1-lbl").textContent = fmt(tFirst);
+            document.getElementById("t2-lbl").textContent = fmt(tFirst);
 
             if (toStack === 10) speak("Стак через десять секунд", "st_" + Math.floor(sec/60));
             if (toWisdom === 15) speak("Руна мудрости через пятнадцать секунд", "ws_" + Math.floor(sec/210));
@@ -260,13 +247,14 @@
             ["p-wis-top","p-wis-bot"].forEach(id => pulsePin(id, toWisdom <= 20));
             ["p-lot-top","p-lot-bot","p-bounty-top","p-bounty-bot"].forEach(id => pulsePin(id, toLotus <= 20));
             ["p-rune-top","p-rune-bot"].forEach(id => pulsePin(id, toRune <= 18));
-            ["p-torm-nw","p-torm-se"].forEach(id => pulsePin(id, toTorm <= 20));
+            pulsePin("p-torm-nw", toT1 <= 20);
+            pulsePin("p-torm-se", toT2 <= 20);
 
             const adv = document.getElementById("adv-box");
-            if (toWisdom <= 20) adv.textContent = `📘 Руна мудрости через ${toWisdom}с! Бегите в угол сложной линии за опытом.`;
-            else if (role === "supp" && toStack <= 12) adv.textContent = `🌲 До стака ${toStack}с — отойдите к лесному кемпу (:53)!`;
-            else if (role === "supp" && ((s >= 12 && s <= 17) || (s >= 42 && s <= 47))) adv.textContent = "🟢 Идеальное окно для отвода крипов (:15 / :45)!";
-            else if (toLotus <= 18) adv.textContent = `🌸 Лотосы и руны богатства через ${toLotus}с!`;
+            if (toWisdom <= 20) adv.textContent = "📘 Руна мудрости через " + toWisdom + "с! Бегите в угол сложной линии.";
+            else if (role === "supp" && toStack <= 12) adv.textContent = "🌲 До стака " + toStack + "с — бейте кемп на :53!";
+            else if (role === "supp" && ((s >= 12 && s <= 17) || (s >= 42 && s <= 47))) adv.textContent = "🟢 Окно отвода (пулла) крипов на :15 / :45!";
+            else if (toLotus <= 18) adv.textContent = "🌸 Лотосы и баунти через " + toLotus + "с — проверьте боковой пруд!";
             else adv.textContent = role === "supp" ? "🛡️ Контролируйте вижн, отводы (:15/:45) и стаки (:53)." : "⚔️ Фармите пачки и контролируйте руны на реке.";
 
             document.getElementById("cd-grid").innerHTML = [
@@ -277,112 +265,53 @@
             ].map(x => `<div class="t-card ${x.h ? "hot" : ""}"><small>${x.t}</small><b>${fmt(x.v)}</b></div>`).join("");
 
             if (roshKill !== null) {
-                const aegT = isTurbo ? 240 : 300, minT = isTurbo ? 300 : 480, maxT = isTurbo ? 360 : 660;
+                const aegT = isT ? 240 : 300, minT = isT ? 300 : 480, maxT = isT ? 360 : 660;
                 const el = Math.max(0, sec - roshKill);
                 document.getElementById("ros-bar").style.width = Math.min(100, el / maxT * 100) + "%";
-                if (aegT - el > 0) document.getElementById("ros-info").innerHTML = `🛡️ Аегис активен: <b style="color:var(--green)">${fmt(aegT - el)}</b>`;
-                else if (minT - el > 0) document.getElementById("ros-info").innerHTML = `⏳ Окно спавна через: <b style="color:var(--gold)">${fmt(minT - el)}</b>`;
-                else if (maxT - el > 0) { document.getElementById("ros-info").innerHTML = `🔥 <b style="color:var(--red)">ОКНО СПАВНА!</b> 100% через ${fmt(maxT - el)}`; speak("Рошан может возродиться", "rs_" + roshKill); }
-                else document.getElementById("ros-info").innerHTML = `✅ <b style="color:var(--red)">Рошан 100% в логове!</b>`;
+                if (aegT - el > 0) document.getElementById("ros-info").innerHTML = '🛡️ Аегис активен: <b style="color:var(--green)">' + fmt(aegT - el) + '</b>';
+                else if (minT - el > 0) document.getElementById("ros-info").innerHTML = '⏳ Окно спавна через: <b style="color:var(--gold)">' + fmt(minT - el) + '</b>';
+                else if (maxT - el > 0) { document.getElementById("ros-info").innerHTML = '🔥 <b style="color:var(--red)">ОКНО СПАВНА!</b> 100% через ' + fmt(maxT - el); speak("Рошан может возродиться", "rs_" + roshKill); }
+                else document.getElementById("ros-info").innerHTML = '✅ <b style="color:var(--red)">Рошан 100% в логове!</b>';
             }
 
-            if (tormKill !== null) {
-                const el = Math.max(0, sec - tormKill), left = Math.max(0, tormResp - el);
-                document.getElementById("torm-bar").style.width = Math.min(100, el / tormResp * 100) + "%";
-                document.getElementById("torm-next").textContent = left > 0 ? `${fmt(tormKill + tormResp)} (-${fmt(left)})` : "ГОТОВ!";
-            }
-        }
-
-        const CARDS = [
-            { side: "radiant", lane: "safe", title: "Малый кемп (Лёгкая)", sec: ":53 | Пулл :15/:45", desc: "Одинарный отвод на :15/:45 вниз к вышке. Для полного стака бейте на :53." },
-            { side: "radiant", lane: "mid", title: "Дабл-стак у мида", sec: ":53 + :55", desc: "Удар по дальнему кемпу на :53, скилл в ближний на :55 и бег к реке." },
-            { side: "radiant", lane: "off", title: "Древние и тройка", sec: ":53 | Отвод :17/:47", desc: "Удар по древним на :53 и отвод в сторону мида; вражескую пачку тяните на :17." },
-            { side: "dire", lane: "safe", title: "Малый кемп (Лёгкая)", sec: ":54 | Пулл :16/:46", desc: "Одинарный отвод на :16/:46 вверх к вышке. Стак малого кемпа делается на :54." },
-            { side: "dire", lane: "mid", title: "Дабл-стак у мида", sec: ":53 + :55", desc: "Тычка по верхнему кемпу на :53, скилл в нижний на :55 и отход к фонтану." },
-            { side: "dire", lane: "off", title: "Древние и тройка", sec: ":54 | Отвод :18/:48", desc: "Удар по древним на :54 и бег вверх к реке; вражеских крипов отводите на :18." }
-        ];
-
-        function renderStacks() {
-            document.getElementById("stack-grid").innerHTML = CARDS
-                .filter(c => c.side === side && (lane === "all" || c.lane === lane))
-                .map(c => `<div class="s-card"><div style="display:flex;justify-content:space-between;margin-bottom:6px;"><b>${c.title}</b><span class="s-badge">${c.sec}</span></div><div style="font-size:12px;color:var(--text-muted);">${c.desc}</div></div>`).join("");
+            [[t1Kill, "t1-bar", "t1-next", "t1_"], [t2Kill, "t2-bar", "t2-next", "t2_"]].forEach(([k, barId, nxtId, pfx]) => {
+                if (k !== null) {
+                    const el = Math.max(0, sec - k), left = Math.max(0, tResp - el);
+                    document.getElementById(barId).style.width = Math.min(100, el / tResp * 100) + "%";
+                    document.getElementById(nxtId).textContent = left > 0 ? fmt(k + tResp) + " (-" + fmt(left) + ")" : "ГОТОВ!";
+                    if (left === 15) speak("Терзатель возродится через пятнадцать секунд", pfx + k);
+                }
+            });
         }
 
         function killRosh() {
             roshKill = sec; const isT = mode === "turbo";
-            document.getElementById("ros-aegis").textContent = fmt(sec + (isT ? 240 : 300));
-            document.getElementById("ros-min").textContent = fmt(sec + (isT ? 300 : 480));
-            document.getElementById("ros-max").textContent = fmt(sec + (isT ? 360 : 660));
+            document.getElementById("r-aeg").textContent = fmt(sec + (isT ? 240 : 300));
+            document.getElementById("r-min").textContent = fmt(sec + (isT ? 300 : 480));
+            document.getElementById("r-max").textContent = fmt(sec + (isT ? 360 : 660));
             updateAll();
         }
-        function killTorm() {
-            tormKill = sec;
-            document.getElementById("torm-killed").textContent = fmt(sec);
-            updateAll();
-        }
+        function killT1() { t1Kill = sec; document.getElementById("t1-kill").textContent = fmt(sec); updateAll(); }
+        function killT2() { t2Kill = sec; document.getElementById("t2-kill").textContent = fmt(sec); updateAll(); }
 
         window.onload = function() {
-            document.getElementById("b-start").onclick = () => {
-                if (!running) {
-                    running = true;
-                    timer = setInterval(() => { sec++; updateAll(); }, 1000);
-                    document.getElementById("b-start").style.display = "none";
-                    document.getElementById("b-pause").style.display = "inline-block";
-                }
-            };
-            document.getElementById("b-pause").onclick = () => {
-                running = false;
-                clearInterval(timer);
-                document.getElementById("b-start").style.display = "inline-block";
-                document.getElementById("b-pause").style.display = "none";
-            };
-            document.getElementById("b-reset").onclick = () => {
-                running = false;
-                clearInterval(timer);
-                sec = 0; roshKill = null; tormKill = null;
-                document.getElementById("b-start").style.display = "inline-block";
-                document.getElementById("b-pause").style.display = "none";
-                document.getElementById("ros-bar").style.width = "0%";
-                document.getElementById("torm-bar").style.width = "0%";
-                updateAll();
-            };
-            document.getElementById("m-time").onchange = (e) => {
-                const p = e.target.value.split(":");
-                if (p.length === 2) { sec = Math.max(0, (parseInt(p[0]) || 0) * 60 + (parseInt(p[1]) || 0)); updateAll(); }
-            };
-            document.getElementById("btn-roshan-now").onclick = killRosh;
-            document.getElementById("btn-torm-now").onclick = killTorm;
-            document.getElementById("btn-copy-rosh").onclick = () => {
-                if (roshKill !== null) {
-                    const txt = "Рошан: Аегис до " + document.getElementById("ros-aegis").textContent + " | Окно " + document.getElementById("ros-min").textContent + " - " + document.getElementById("ros-max").textContent;
-                    navigator.clipboard.writeText(txt);
-                }
-            };
-            document.getElementById("btn-copy-torm").onclick = () => {
-                if (tormKill !== null) {
-                    navigator.clipboard.writeText("Терзатель возродится в " + document.getElementById("torm-next").textContent);
-                }
-            };
-            document.getElementById("btn-drill").onclick = () => {
-                if (drillTimer) { clearInterval(drillTimer); drillTimer = null; document.getElementById("btn-drill").textContent = "▶ Старт теста"; return; }
-                let dSec = 45;
-                document.getElementById("btn-drill").textContent = "⏹ Стоп";
-                drillTimer = setInterval(() => {
-                    dSec++;
-                    if (dSec > 59) dSec = 45;
-                    document.getElementById("drill-clock").textContent = "00:" + String(dSec).padStart(2, "0");
-                    document.getElementById("drill-status").innerHTML = (dSec >= 53 && dSec <= 55)
-                        ? '<b style="color:var(--green)">🔥 БЕЙ СЕЙЧАС! (:53–:55)</b>'
-                        : 'Ждём секунду тычки (:53 Свет / :54–:55 Тьма)...';
-                }, 1000);
-            };
+            document.getElementById("b-start").onclick = () => { if (!running) { running = true; timer = setInterval(() => { sec++; updateAll(); }, 1000); document.getElementById("b-start").style.display = "none"; document.getElementById("b-pause").style.display = "inline-block"; } };
+            document.getElementById("b-pause").onclick = () => { running = false; clearInterval(timer); document.getElementById("b-start").style.display = "inline-block"; document.getElementById("b-pause").style.display = "none"; };
+            document.getElementById("b-reset").onclick = () => { running = false; clearInterval(timer); sec = 0; roshKill = null; t1Kill = null; t2Kill = null; document.getElementById("b-start").style.display = "inline-block"; document.getElementById("b-pause").style.display = "none"; ["ros-bar","t1-bar","t2-bar"].forEach(id => document.getElementById(id).style.width = "0%"); updateAll(); };
+            document.getElementById("m-time").onchange = (e) => { const p = e.target.value.split(":"); if (p.length === 2) { sec = Math.max(0, (parseInt(p[0])||0)*60 + (parseInt(p[1])||0)); updateAll(); } };
+            document.getElementById("b-ros-now").onclick = killRosh;
+            document.getElementById("b-t1-now").onclick = killT1;
+            document.getElementById("b-t2-now").onclick = killT2;
+            document.getElementById("b-ros-copy").onclick = () => { if (roshKill !== null) navigator.clipboard.writeText("Рошан: Аегис до " + document.getElementById("r-aeg").textContent + " | Окно " + document.getElementById("r-min").textContent + " - " + document.getElementById("r-max").textContent); };
+            document.getElementById("b-t1-copy").onclick = () => { if (t1Kill !== null) navigator.clipboard.writeText("Терзатель СЗ респ: " + document.getElementById("t1-next").textContent); };
+            document.getElementById("b-t2-copy").onclick = () => { if (t2Kill !== null) navigator.clipboard.writeText("Терзатель ЮВ респ: " + document.getElementById("t2-next").textContent); };
             document.addEventListener("keydown", (e) => {
                 if (e.target.tagName === "INPUT") return;
                 if (e.code === "Space") { e.preventDefault(); running ? document.getElementById("b-pause").click() : document.getElementById("b-start").click(); }
                 if (e.key.toLowerCase() === "r") killRosh();
-                if (e.key.toLowerCase() === "t") killTorm();
+                if (e.key === "1") killT1();
+                if (e.key === "2") killT2();
             });
-            renderStacks();
             updateAll();
         };
     </script>
