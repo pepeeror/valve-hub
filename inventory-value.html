@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Оценка стоимости инвентаря Steam (CS2, Dota 2, TF2) — Вывод в реал и Steam | VALVE HUB</title>
-    <meta name="description" content="Автоматическая оценка инвентаря Steam для CS2, Dota 2 и TF2: проверка по нику или ссылке, живые цены предметов и расчёт чистой выплаты на карту (USD, BYN, RUB, KZT) и баланс Steam.">
+    <meta name="description" content="Оценка инвентаря Steam для CS2, Dota 2 и TF2: проверка профиля, живой поиск предметов Steam Market с ценами и расчёт выплаты на карту (USD, BYN, RUB, KZT) и баланс Steam.">
     <link rel="stylesheet" href="style.css">
     <link href="https://googleapis.com" rel="stylesheet">
     <style>
@@ -33,6 +33,15 @@
             padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer;
         }
         .c-btn.active { border-color: var(--gold); color: var(--gold); background: rgba(245, 158, 11, 0.14); }
+        .search-results-box {
+            display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; margin-bottom: 10px;
+        }
+        .sr-chip {
+            background: #131b2b; border: 1px solid var(--border); color: #fff;
+            padding: 6px 11px; border-radius: 8px; font-size: 12px; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+        .sr-chip:hover { border-color: var(--accent); background: rgba(59, 130, 246, 0.15); }
     </style>
 </head>
 <body>
@@ -46,12 +55,12 @@
     <main>
         <div style="margin-bottom: 24px;">
             <h1 style="font-size: 28px; margin-bottom: 8px;">💼 Оценка стоимости инвентаря Steam</h1>
-            <p style="color: var(--text-muted);">Автозагрузка предметов по нику или ссылке на профиль, живые цены из базы VALVE HUB и расчёт чистой выплаты на карту или баланс Steam.</p>
+            <p style="color: var(--text-muted);">Проверка профиля Steam, живой поиск по всей базе предметов CS2 / Dota 2 / TF2 и расчёт чистой выплаты на карту или баланс Steam.</p>
         </div>
 
-        <!-- БЛОК 1: Автозагрузка по профилю Steam -->
+        <!-- БЛОК 1: Сканер профиля Steam -->
         <section class="calculator-section">
-            <h2 class="calc-title">🔍 Блок 1: Загрузка инвентаря по профилю Steam</h2>
+            <h2 class="calc-title">🔍 Блок 1: Проверка аккаунта Steam</h2>
             <div class="game-tabs">
                 <button type="button" class="g-tab active" data-app="730" onclick="selectGame(730, this)">🔫 CS2</button>
                 <button type="button" class="g-tab" data-app="570" onclick="selectGame(570, this)">⚔️ Dota 2</button>
@@ -63,16 +72,16 @@
                     <input type="text" id="inv-steam-q" placeholder="Вставьте ссылку на профиль, ник, SteamID64 или Friend ID...">
                 </div>
                 <div class="form-group" style="flex:1;margin:0;">
-                    <button type="button" id="btn-load-inv" class="btn" style="width:100%;height:100%;">Оценить инвентарь</button>
+                    <button type="button" id="btn-load-inv" class="btn" style="width:100%;height:100%;">Проверить профиль</button>
                 </div>
             </div>
             <div id="inv-status"></div>
         </section>
 
-        <!-- БЛОК 2: Таблица предметов и живой калькулятор выплат -->
+        <!-- БЛОК 2: Живой поиск по всей базе Steam и таблица инвентаря -->
         <section class="calculator-section">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-                <h2 class="calc-title" style="margin:0;">📊 Блок 2: Состав инвентаря и чистая выплата</h2>
+                <h2 class="calc-title" style="margin:0;">📊 Блок 2: Подбор предметов и расчёт выплаты</h2>
                 <div class="curr-bar" style="margin:0;">
                     <span style="font-size:12px;color:var(--text-muted);">Валюта:</span>
                     <button type="button" class="c-btn active" data-cur="USD" onclick="setCur('USD', this)">$ USD</button>
@@ -82,24 +91,24 @@
                 </div>
             </div>
 
-            <div class="form-row">
-                <div class="form-group" style="flex:2;">
-                    <label>Добавить предмет из базы или вручную</label>
-                    <input type="text" id="add-item-name" list="vh-items-datalist" placeholder="Начните вводить название (например: Mann Co. Supply Crate Key, AK-47 | Redline...)">
-                    <datalist id="vh-items-datalist"></datalist>
+            <div class="form-row" style="margin-bottom:6px;">
+                <div class="form-group" style="flex:2;margin-bottom:0;">
+                    <label>Живой поиск по всей базе Steam Market (введите от 2 букв)</label>
+                    <input type="text" id="add-item-name" placeholder="Например: Redline, Asiimov, Manifold, Key, Dragon...">
                 </div>
-                <div class="form-group" style="flex:0.7;">
+                <div class="form-group" style="flex:0.7;margin-bottom:0;">
                     <label>Кол-во</label>
                     <input type="number" id="add-item-qty" value="1" min="1">
                 </div>
-                <div class="form-group" style="flex:0.9;">
+                <div class="form-group" style="flex:0.9;margin-bottom:0;">
                     <label>Цена Steam ($)</label>
                     <input type="number" id="add-item-price" value="0" min="0" step="0.01">
                 </div>
-                <div class="form-group" style="flex:0.8;display:flex;align-items:flex-end;">
+                <div class="form-group" style="flex:0.8;display:flex;align-items:flex-end;margin-bottom:0;">
                     <button type="button" id="btn-add-row" class="btn" style="width:100%;">+ Добавить</button>
                 </div>
             </div>
+            <div id="live-search-box" class="search-results-box"></div>
 
             <div style="overflow-x:auto;">
                 <table class="inv-table">
@@ -147,7 +156,6 @@
         let currentCur = "USD";
         let rates = { USD: 1, BYN: 3.28, RUB: 98.5, KZT: 495.0 };
         let sym = { USD: "$", BYN: "BYN ", RUB: "₽", KZT: "₸" };
-        let priceDict = {};
         let items = [
             { name: "Mann Co. Supply Crate Key", qty: 5, price: 2.35 },
             { name: "AK-47 | Redline (Field-Tested)", qty: 1, price: 18.50 }
@@ -162,6 +170,8 @@
             currentApp = appId;
             document.querySelectorAll(".g-tab").forEach(b => b.classList.remove("active"));
             btn.classList.add("active");
+            const q = document.getElementById("add-item-name").value.trim();
+            if (q.length >= 2) searchMarket(q);
         }
 
         function setCur(cur, btn) {
@@ -203,32 +213,54 @@
             renderTable();
         }
 
-        async function initApiData() {
+        function pickSearchedItem(name, price) {
+            const existing = items.find(x => x.name === name);
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                items.push({ name, qty: 1, price: Number(price) || 0 });
+            }
+            document.getElementById("add-item-name").value = "";
+            document.getElementById("live-search-box").innerHTML = "";
+            renderTable();
+        }
+
+        async function searchMarket(q) {
+            const box = document.getElementById("live-search-box");
+            box.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">⏳ Ищем в базе Steam Market...</span>';
+            try {
+                const r = await fetch(API_BASE + "/api/market-catalog?appid=" + currentApp + "&q=" + encodeURIComponent(q));
+                const d = await r.json();
+                if (!d || !Array.isArray(d.items) || !d.items.length) {
+                    box.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">Совпадений не найдено — введите название на английском или добавьте цену вручную.</span>';
+                    return;
+                }
+                box.innerHTML = d.items.slice(0, 10).map(it => {
+                    const safeName = it.name.replace(/'/g, "\\'");
+                    return '<button type="button" class="sr-chip" onclick="pickSearchedItem(\'' + safeName + '\',' + it.price + ')">' +
+                        '<span>+ ' + it.name + '</span>' +
+                        '<b style="color:var(--green);">$' + Number(it.price).toFixed(2) + '</b>' +
+                    '</button>';
+                }).join("");
+            } catch (e) {
+                box.innerHTML = "";
+            }
+        }
+
+        async function initRates() {
             try {
                 const res = await fetch(API_BASE + "/api/prices");
                 const data = await res.json();
                 if (data && data.rates) Object.assign(rates, data.rates);
-                if (data && data.prices) {
-                    const dl = document.getElementById("vh-items-datalist");
-                    dl.innerHTML = "";
-                    Object.entries(data.prices).forEach(([name, info]) => {
-                        const p = typeof info === "number" ? info : (info.steam || info.price || 0);
-                        priceDict[name.toLowerCase()] = p;
-                        const opt = document.createElement("option");
-                        opt.value = name;
-                        dl.appendChild(opt);
-                    });
-                }
                 renderTable();
             } catch (e) {}
         }
 
-        async function loadUserInventory() {
+        async function checkProfile() {
             const q = document.getElementById("inv-steam-q").value.trim();
             const st = document.getElementById("inv-status");
             if (!q) return;
-            st.innerHTML = '<div class="owner-banner">⏳ Проверяем профиль Steam через сервер VALVE HUB...</div>';
-
+            st.innerHTML = '<div class="owner-banner">⏳ Проверяем профиль Steam...</div>';
             try {
                 const pRes = await fetch(API_BASE + "/api/steam-player?id=" + encodeURIComponent(q));
                 const pData = await pRes.json();
@@ -236,65 +268,27 @@
                     st.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ ' + (pData.error || "Профиль не найден") + '</div>';
                     return;
                 }
-
-                const invUrl = ["https:/", "steamcommunity.com", "inventory", pData.steamid64, currentApp, "2?l=russian&count=75"].join("/");
-                let loaded = false;
-
-                try {
-                    const iRes = await fetch(API_BASE + "/api/inventory?steamid=" + pData.steamid64 + "&appid=" + currentApp);
-                    if (iRes.ok) {
-                        const iData = await iRes.json();
-                        if (iData && Array.isArray(iData.items) && iData.items.length) {
-                            items = iData.items.map(x => ({
-                                name: x.name,
-                                qty: x.qty || 1,
-                                price: x.price || priceDict[(x.name || "").toLowerCase()] || 0
-                            }));
-                            loaded = true;
-                        }
-                    }
-                } catch (e) {}
-
-                renderTable();
+                const profLink = ["https:/", "steamcommunity.com", "profiles", pData.steamid64, "inventory/"].join("/");
                 st.innerHTML = '<div class="owner-banner">' +
                     '<img src="' + pData.avatar + '" alt="" style="width:44px;height:44px;border-radius:8px;">' +
                     '<div style="flex:1;min-width:180px;"><b style="color:#fff;">' + pData.name + '</b>' +
-                    '<div style="font-size:12px;color:var(--text-muted);">SteamID64: ' + pData.steamid64 + ' • ' + (loaded ? '✅ Предметы загружены автоматически!' : 'ℹ️ Инвентарь скрыт настройками приватности Steam — добавьте ключевые скины в таблицу ниже или откройте <a href="' + invUrl + '" target="_blank" style="color:var(--accent);">JSON Steam</a>.') + '</div></div>' +
+                    '<div style="font-size:12px;color:var(--text-muted);">SteamID64: ' + pData.steamid64 + ' • ' + (pData.vac_banned ? '🚫 VAC BAN' : '✅ VAC: Чисто') + ' • <a href="' + profLink + '" target="_blank" style="color:var(--accent);">Открыть инвентарь в Steam ↗</a></div></div>' +
                 '</div>';
             } catch (e) {
                 st.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ Ошибка связи с сервером API</div>';
             }
         }
 
-              window.onload = function() {
-            let searchTimer = null;
+        window.onload = function() {
+            let tmr = null;
             document.getElementById("add-item-name").addEventListener("input", (e) => {
                 const val = e.target.value.trim();
-                const found = priceDict[val.toLowerCase()];
-                if (found) {
-                    document.getElementById("add-item-price").value = Number(found).toFixed(2);
+                clearTimeout(tmr);
+                if (val.length < 2) {
+                    document.getElementById("live-search-box").innerHTML = "";
                     return;
                 }
-                clearTimeout(searchTimer);
-                if (val.length < 2) return;
-                searchTimer = setTimeout(async () => {
-                    try {
-                        const r = await fetch(API_BASE + "/api/market-catalog?appid=" + currentApp + "&q=" + encodeURIComponent(val));
-                        const d = await r.json();
-                        if (d && Array.isArray(d.items)) {
-                            const dl = document.getElementById("vh-items-datalist");
-                            dl.innerHTML = "";
-                            d.items.forEach(it => {
-                                priceDict[it.name.toLowerCase()] = it.price;
-                                const opt = document.createElement("option");
-                                opt.value = it.name;
-                                dl.appendChild(opt);
-                            });
-                            const exact = d.items.find(x => x.name.toLowerCase() === val.toLowerCase());
-                            if (exact) document.getElementById("add-item-price").value = Number(exact.price).toFixed(2);
-                        }
-                    } catch (err) {}
-                }, 350);
+                tmr = setTimeout(() => searchMarket(val), 350);
             });
             document.getElementById("btn-add-row").onclick = () => {
                 const name = document.getElementById("add-item-name").value.trim();
@@ -304,13 +298,14 @@
                 items.push({ name, qty, price });
                 document.getElementById("add-item-name").value = "";
                 document.getElementById("add-item-price").value = "0";
+                document.getElementById("live-search-box").innerHTML = "";
                 renderTable();
             };
             document.getElementById("btn-clear-inv").onclick = () => { items = []; renderTable(); };
-            document.getElementById("btn-load-inv").onclick = loadUserInventory;
-            document.getElementById("inv-steam-q").onkeydown = (e) => { if (e.key === "Enter") loadUserInventory(); };
+            document.getElementById("btn-load-inv").onclick = checkProfile;
+            document.getElementById("inv-steam-q").onkeydown = (e) => { if (e.key === "Enter") checkProfile(); };
             renderTable();
-            initApiData();
+            initRates();
         };
     </script>
     <script src="nav.js"></script>
