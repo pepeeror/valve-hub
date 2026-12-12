@@ -1,4 +1,4 @@
-const VH_API = "https://workers.dev";
+const VH_API = "https://" + "valvehub-api.pepeeror.workers.dev";
 
 
 window.VH = {
