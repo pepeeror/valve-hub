@@ -3,116 +3,131 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dota 2 Инструменты: ММР, Винрейт и Конфиги | VALVE HUB</title>
-    <meta name="description" content="Калькулятор ММР и рангов Dota 2, расчет необходимого винрейта и генератор конфига autoexec.cfg с биндами камеры на руны.">
+    <title>Dota 2 Комбайн: Сканер матчей, ММР, Винрейт и Про-Конфиги | VALVE HUB</title>
+    <meta name="description" content="Живой сканер профиля и последних матчей Dota 2, калькулятор ММР с Double Down, расчёт винрейта и конструктор autoexec.cfg с пресетами про-игроков.">
     <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://googleapis.com" rel="stylesheet">
     <style>
-        .progress-container {
-            margin-top: 15px;
-            margin-bottom: 15px;
+        .tools-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
         }
-        .progress-track {
-            height: 12px;
-            background: var(--bg-input);
-            border-radius: 6px;
-            overflow: hidden;
+        @media (max-width: 860px) { .tools-grid { grid-template-columns: 1fr; } }
+        .player-card {
+            background: linear-gradient(135deg, #131a29 0%, #0d121d 100%);
             border: 1px solid var(--border);
-            position: relative;
+            border-radius: 12px;
+            padding: 16px;
+            margin-top: 14px;
         }
-        .progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, var(--accent), #8b5cf6);
-            border-radius: 6px;
-            transition: width 0.3s ease;
-            width: 0%;
-        }
-        .progress-text {
+        .match-pills {
             display: flex;
-            justify-content: space-between;
-            font-size: 12px;
-            color: var(--text-muted);
-            margin-top: 5px;
-            font-weight: 600;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-top: 10px;
         }
-        .rank-badge {
-            display: inline-block;
-            padding: 5px 12px;
+        .m-pill {
+            padding: 4px 8px;
             border-radius: 6px;
+            font-size: 11px;
             font-weight: 800;
-            font-size: 14px;
+            font-family: monospace;
+        }
+        .m-pill.win { background: rgba(16, 185, 129, 0.16); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.3); }
+        .m-pill.loss { background: rgba(239, 68, 68, 0.16); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.3); }
+        .rank-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-weight: 800;
+            font-size: 13px;
             background: rgba(245, 158, 11, 0.15);
             color: var(--gold);
             border: 1px solid rgba(245, 158, 11, 0.3);
-            margin-bottom: 10px;
         }
-        .code-box {
-            background: #0d1117;
-            border: 1px solid #30363d;
-            border-radius: 8px;
-            padding: 15px;
-            font-family: monospace;
-            font-size: 13px;
-            color: #c9d1d9;
-            white-space: pre-wrap;
-            max-height: 250px;
-            overflow-y: auto;
-            margin-bottom: 10px;
-        }
-        .checkbox-group {
-            display: flex;
-            flex-direction: column;
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
             gap: 10px;
-            margin-bottom: 15px;
+            margin: 14px 0;
         }
-        .checkbox-item {
+        .kpi-box {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 11px;
+            text-align: center;
+        }
+        .kpi-box small { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+        .kpi-box b { font-size: 19px; font-weight: 800; font-family: monospace; }
+        .bar-track {
+            height: 11px;
+            background: #0a0e16;
+            border-radius: 999px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+        .bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent), #8b5cf6);
+            transition: width 0.3s ease;
+        }
+        .preset-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+            align-items: center;
+        }
+        .preset-btn {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .preset-btn:hover { border-color: var(--accent); color: #fff; }
+        .cfg-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        @media (max-width: 720px) { .cfg-grid { grid-template-columns: 1fr; } }
+        .cfg-opt {
             display: flex;
             align-items: flex-start;
             gap: 10px;
             background: var(--bg-input);
-            padding: 10px;
-            border-radius: 8px;
             border: 1px solid var(--border);
-        }
-        .checkbox-item input[type="checkbox"] {
-            width: 20px;
-            height: 20px;
-            margin-top: 2px;
-            accent-color: var(--accent);
+            border-radius: 10px;
+            padding: 11px;
             cursor: pointer;
         }
-        .checkbox-item label {
-            margin: 0;
-            cursor: pointer;
-            font-size: 13px;
-            color: var(--text-main);
-            line-height: 1.4;
-        }
-        .checkbox-item small {
-            display: block;
-            color: var(--text-muted);
-            font-size: 11px;
-            margin-top: 4px;
-        }
-        .grid-stats {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 10px;
-            margin-bottom: 15px;
-        }
-        .stat-box {
-            background: var(--bg-input);
+        .cfg-opt input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); }
+        .code-preview {
+            background: #0b0f17;
             border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 12px;
-            text-align: center;
+            border-radius: 10px;
+            padding: 14px;
+            font-family: monospace;
+            font-size: 12px;
+            color: #cbd5e1;
+            white-space: pre-wrap;
+            max-height: 220px;
+            overflow-y: auto;
+            margin-bottom: 12px;
         }
-        .stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 5px; }
-        .stat-value { font-size: 20px; font-weight: 800; color: #fff; }
     </style>
 </head>
 <body>
-
     <header>
         <div class="nav-container">
             <a href="index.html" class="logo">VALVE<span>HUB</span></a>
@@ -121,181 +136,129 @@
     </header>
 
     <main>
-        <div style="margin-bottom: 30px;">
-            <h1 style="font-size: 28px; margin-bottom: 10px;">Инструменты Dota 2</h1>
-            <p style="color: var(--text-muted);">Калькулятор ММР, анализ винрейта и генератор конфигурации.</p>
-        </div>      
-        <!-- БЛОК 0: Быстрый сканер профиля Steam -->
+        <div style="margin-bottom: 24px;">
+            <h1 style="font-size: 28px; margin-bottom: 8px;">⚔️ Dota 2 Комбайн: Сканер, ММР и Конфиги</h1>
+            <p style="color: var(--text-muted);">Проверка профиля Steam и последних матчей, расчёт пути до новой медали и генератор autoexec.cfg с пресетами про-игроков.</p>
+        </div>
+
+        <!-- БЛОК 1: Живой сканер профиля Steam + OpenDota -->
         <section class="calculator-section">
-            <h2 class="calc-title">🔍 Сканер профиля Steam</h2>
-            <div class="form-row">
-                <div class="form-group" style="flex: 3;">
-                    <input type="text" id="dota-steam-input" placeholder="Введите SteamID64, Friend ID, ник или ссылку на профиль...">
+            <h2 class="calc-title">🔍 Блок 1: Живой сканер игрока Steam и Dota 2</h2>
+            <div class="form-row" style="margin-bottom:0;">
+                <div class="form-group" style="flex:3;margin:0;">
+                    <input type="text" id="steam-q" placeholder="Введите ссылку на профиль Steam, SteamID64, Friend ID или ник...">
                 </div>
-                <div class="form-group" style="flex: 1;">
-                    <button type="button" id="dota-steam-btn" class="btn" style="width: 100%; height: 100%;">Проверить</button>
+                <div class="form-group" style="flex:1;margin:0;">
+                    <button type="button" id="btn-scan" class="btn" style="width:100%;height:100%;">Проверить игрока</button>
                 </div>
             </div>
-            <div id="dota-steam-res" style="margin-top: 12px; font-size: 14px; color: var(--text-muted);"></div>
+            <div id="scan-out"></div>
         </section>
 
+        <!-- БЛОК 2: ММР и Винрейт в 2 колонки -->
+        <div class="tools-grid">
+            <section class="calculator-section">
+                <h2 class="calc-title">📈 Блок 2: Калькулятор ММР и Медалей</h2>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Текущий ММР</label>
+                        <input type="number" id="mmr-cur" value="2850" min="0" max="16000">
+                    </div>
+                    <div class="form-group">
+                        <label>Целевой ММР</label>
+                        <input type="number" id="mmr-trg" value="4620" min="0" max="16000">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Ставка за матч</label>
+                        <select id="mmr-step">
+                            <option value="25">Обычный (+25 MMR)</option>
+                            <option value="50">Double Down (+50 MMR)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Винрейт (%)</label>
+                        <input type="number" id="mmr-wr" value="55" min="1" max="100" step="0.1">
+                    </div>
+                </div>
 
-        <!-- БЛОК 1: Калькулятор ММР -->
+                <div class="results-box">
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                        <span class="rank-pill" id="rank-lbl">🏅 Герой 4</span>
+                        <span style="font-size:12px;color:var(--text-muted);" id="rank-pct">Прогресс: 0%</span>
+                    </div>
+                    <div class="kpi-row">
+                        <div class="kpi-box"><small>До звезды</small><b id="k-next" style="color:var(--accent);">0</b></div>
+                        <div class="kpi-box"><small>Чистых побед</small><b id="k-wins" style="color:var(--green);">0</b></div>
+                        <div class="kpi-box"><small>Всего игр</small><b id="k-games" style="color:var(--gold);">0</b></div>
+                    </div>
+                    <div class="bar-track"><div class="bar-fill" id="rank-bar"></div></div>
+                </div>
+            </section>
+
+            <section class="calculator-section">
+                <h2 class="calc-title">📊 Блок 3: Калькулятор Винрейта</h2>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Всего матчей</label>
+                        <input type="number" id="wr-all" value="2500" min="1">
+                    </div>
+                    <div class="form-group">
+                        <label>Желаемый винрейт (%)</label>
+                        <input type="number" id="wr-goal" value="51.0" min="1" max="99.9" step="0.1">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Текущий винрейт (%)</label>
+                        <input type="number" id="wr-now" value="49.2" min="0" max="100" step="0.1">
+                    </div>
+                    <div class="form-group">
+                        <label>Побед (авто)</label>
+                        <input type="number" id="wr-win" value="1230" min="0">
+                    </div>
+                </div>
+
+                <div class="results-box">
+                    <div class="kpi-row">
+                        <div class="kpi-box"><small>Поражений</small><b id="w-loss" style="color:var(--red);">0</b></div>
+                        <div class="kpi-box"><small>Разница W/L</small><b id="w-diff" style="color:var(--accent);">0</b></div>
+                        <div class="kpi-box"><small>Винстрик до цели</small><b id="w-need" style="color:var(--green);">0</b></div>
+                    </div>
+                    <div style="font-size:12px;color:var(--text-muted);text-align:center;">
+                        Поля автоматически заполнятся, если проверить свой профиль в Блоке 1.
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- БЛОК 4: Умный генератор autoexec.cfg -->
         <section class="calculator-section">
-            <h2 class="calc-title">📈 Блок 1: Калькулятор ММР и Рангов</h2>
-            
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Текущий ММР</label>
-                    <input type="number" id="mmr-current" value="2850" min="0" max="15000" step="1">
-                </div>
-                <div class="form-group">
-                    <label>Целевой ММР</label>
-                    <input type="number" id="mmr-target" value="4620" min="0" max="15000" step="1">
+            <h2 class="calc-title">⚙️ Блок 4: Конструктор autoexec.cfg и про-пресеты</h2>
+            <div class="preset-row">
+                <span style="font-size:12px;color:var(--text-muted);font-weight:700;">Пресеты про-игроков:</span>
+                <button type="button" class="preset-btn" onclick="setPreset('yatoro')">⚔️ Yatoro (Керри)</button>
+                <button type="button" class="preset-btn" onclick="setPreset('collapse')">🛡️ Collapse (Оффлейн)</button>
+                <button type="button" class="preset-btn" onclick="setPreset('mira')">👁️ Mira (Саппорт)</button>
+            </div>
+
+            <div class="cfg-grid">
+                <label class="cfg-opt"><input type="checkbox" id="c-runes" checked><span><b>Камера на руны (F1 / F2)</b><br><small style="color:var(--text-muted);">Быстрый осмотр верхней и нижней руны с возвратом</small></span></label>
+                <label class="cfg-opt"><input type="checkbox" id="c-deny" checked><span><b>Денай правой кнопкой мыши</b><br><small style="color:var(--text-muted);">dota_force_right_click_attack 1</small></span></label>
+                <label class="cfg-opt"><input type="checkbox" id="c-opt" checked><span><b>Максимум FPS и без тряски</b><br><small style="color:var(--text-muted);">dota_screen_shake 0; fps_max 0</small></span></label>
+                <label class="cfg-opt"><input type="checkbox" id="c-cast" checked><span><b>Умный квиккаст и даблтап</b><br><small style="color:var(--text-muted);">dota_ability_quick_cast 1; dota_smart_doubletap 1</small></span></label>
+                <label class="cfg-opt"><input type="checkbox" id="c-range" checked><span><b>Индикатор дальности скиллов</b><br><small style="color:var(--text-muted);">dota_disable_range_finder 0</small></span></label>
+                <div class="cfg-opt" style="flex-direction:column;gap:6px;">
+                    <span style="font-size:12px;font-weight:700;">Размер иконок на миникарте: <b id="mm-size-val" style="color:var(--accent);">800</b></span>
+                    <input type="range" id="c-minimap" min="600" max="1100" step="50" value="800" style="width:100%;">
                 </div>
             </div>
 
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Прирост за победу</label>
-                    <select id="mmr-gain">
-                        <option value="25">Обычный матч (+25 MMR)</option>
-                        <option value="50">Двойная ставка (+50 MMR)</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Ваш текущий винрейт (%)</label>
-                    <input type="number" id="mmr-winrate" value="55" min="0" max="100" step="0.1">
-                </div>
-            </div>
-
-            <div class="results-box">
-                <div style="margin-bottom: 10px;">
-                    <span class="rank-badge" id="current-rank-badge">Ранг: —</span>
-                </div>
-                
-                <div class="grid-stats">
-                    <div class="stat-box">
-                        <div class="stat-label">До след. звезды</div>
-                        <div class="stat-value" id="mmr-to-next" style="color: var(--accent);">0</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-label">Побед до цели</div>
-                        <div class="stat-value" id="wins-to-target" style="color: var(--green);">0</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-label">Матчей до цели</div>
-                        <div class="stat-value" id="matches-to-target" style="color: var(--gold);">0</div>
-                    </div>
-                </div>
-
-                <div class="progress-container">
-                    <div class="progress-track">
-                        <div class="progress-fill" id="rank-progress-bar"></div>
-                    </div>
-                    <div class="progress-text">
-                        <span>Прогресс ранга</span>
-                        <span id="rank-progress-pct">0%</span>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- БЛОК 2: Калькулятор винрейта -->
-        <section class="calculator-section">
-            <h2 class="calc-title">📊 Блок 2: Калькулятор Винрейта</h2>
-            
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Всего сыграно матчей</label>
-                    <input type="number" id="wr-total" value="2500" min="1" step="1">
-                </div>
-                <div class="form-group">
-                    <label>Целевой винрейт (%)</label>
-                    <input type="number" id="wr-target" value="51.0" min="0" max="100" step="0.1">
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Текущий винрейт (%)</label>
-                    <input type="number" id="wr-current" value="49.2" min="0" max="100" step="0.1">
-                </div>
-                <div class="form-group">
-                    <label>Текущие победы (авто)</label>
-                    <input type="number" id="wr-wins" value="1230" min="0" step="1">
-                </div>
-            </div>
-
-            <div class="results-box">
-                <div class="result-row">
-                    <span>Текущие поражения:</span>
-                    <span id="wr-losses" style="color: var(--red); font-weight: 600;">0</span>
-                </div>
-                <div class="result-row" style="font-size: 18px;">
-                    <span>Нужно побед подряд:</span>
-                    <span id="wr-needed" class="text-green" style="font-size: 24px;">0</span>
-                </div>
-                <div style="font-size: 12px; color: var(--text-muted); margin-top: 10px; text-align: center;">
-                    * Если значение слишком большое, значит цель математически недостижима при таком количестве матчей.
-                </div>
-            </div>
-        </section>
-
-        <!-- БЛОК 3: Конструктор конфига Dota 2 -->
-        <section class="calculator-section">
-            <h2 class="calc-title">⚙️ Блок 3: Конструктор autoexec.cfg для Dota 2</h2>
-            
-            <div class="checkbox-group">
-                <div class="checkbox-item">
-                    <input type="checkbox" id="cfg-runes" checked>
-                    <label for="cfg-runes">Быстрый осмотр рун на F1 и F2
-                        <small>При нажатии камера летит на руну, при отпускании — возвращается к герою.</small>
-                    </label>
-                </div>
-                <div class="checkbox-item">
-                    <input type="checkbox" id="cfg-deny" checked>
-                    <label for="cfg-deny">Принудительная атака (денай правой кнопкой)
-                        <small>dota_force_right_click_attack 1</small>
-                    </label>
-                </div>
-                <div class="checkbox-item">
-                    <input type="checkbox" id="cfg-opt" checked>
-                    <label for="cfg-opt">Оптимизация и отключение тряски экрана
-                        <small>dota_screen_shake 0; fps_max 0</small>
-                    </label>
-                </div>
-                <div class="checkbox-item">
-                    <input type="checkbox" id="cfg-cast" checked>
-                    <label for="cfg-cast">Умное применение предметов и способностей
-                        <small>dota_ability_quick_cast 1; dota_smart_doubletap 1</small>
-                    </label>
-                </div>
-                <div class="checkbox-item">
-                    <input type="checkbox" id="cfg-range" checked>
-                    <label for="cfg-range">Показывать дальность способностей
-                        <small>dota_disable_range_finder 0</small>
-                    </label>
-                </div>
-            </div>
-
-            <label style="margin-top: 10px; display: block;">Предпросмотр autoexec.cfg:</label>
-            <div class="code-box" id="dota-cfg-output">// Ваш конфиг</div>
-            
-            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                <button id="btn-download-dota-cfg" class="btn" style="flex: 1;">💾 Скачать autoexec.cfg</button>
-                <button id="btn-copy-dota-cfg" class="btn" style="flex: 1; background: rgba(59, 130, 246, 0.1); color: var(--accent); border-color: rgba(59, 130, 246, 0.2);">📋 Скопировать конфиг</button>
-            </div>
-        </section>
-
-        <section class="faq-section">
-            <h2 style="font-size: 22px; margin-bottom: 20px; color: #fff;">FAQ по Dota 2</h2>
-            <div class="faq-item">
-                <h3>Куда закинуть файл autoexec.cfg в Dota 2?</h3>
-                <p>Путь к папке: <code>...\Steam\steamapps\common\dota 2 beta\game\dota\cfg</code>. Создайте там файл <code>autoexec.cfg</code> (обязательно в кодировке UTF-8) и вставьте сгенерированный код. В настройках запуска Steam добавьте команду <code>-console</code>, чтобы активировать консоль, или просто перезапустите игру.</p>
-            </div>
-            <div class="faq-item">
-                <h3>Как работает система двойной ставки ММР (Double Down)?</h3>
-                <p>В Dota 2 вы можете активировать жетон двойной ставки перед началом матча. Если вы выиграете, то получите +50 ММР вместо +25. Если проиграете — потеряете 50 ММР. Жетоны выдаются раз в неделю или покупаются в магазине.</p>
+            <div class="code-preview" id="cfg-out"></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button id="btn-dl-cfg" class="btn" style="flex:1;">💾 Скачать autoexec.cfg</button>
+                <button id="btn-cp-cfg" class="btn" style="flex:1;background:rgba(59,130,246,0.14);color:var(--accent);">📋 Скопировать конфиг</button>
             </div>
         </section>
     </main>
@@ -303,255 +266,173 @@
     <footer>
         <p>&copy; 2026 VALVE HUB — Инструменты для игроков и трейдеров CS2, Dota 2 и TF2</p>
     </footer>
-
     <script>
-        window.onload = function() {
-            // ==========================================
-            // БЛОК 1: ЛОГИКА РАНГОВ
-            // ==========================================
-            function getRankInfo(mmr) {
-                if (mmr >= 5620) return { name: 'Титан (Immortal)', next: null, base: 5620, max: 99999, step: 0 };
-                
-                if (mmr >= 4620) {
-                    const stars = Math.floor((mmr - 4620) / 200) + 1;
-                    return { name: `Божество ${stars} (Divine ${stars})`, next: 4620 + stars * 200, base: 4620 + (stars - 1) * 200, max: 4620 + stars * 200, step: 200 };
+        const API_BASE = "https://" + "valvehub-api.pepeeror.workers.dev";
+
+        function getRank(mmr) {
+            if (mmr >= 5620) return { name: "Титан (Immortal)", next: 0, pct: 100 };
+            const tiers = [
+                [4620, 200, "Божество"], [3850, 154, "Властелин"], [3080, 154, "Легенда"],
+                [2310, 154, "Герой"], [1540, 154, "Рыцарь"], [770, 154, "Страж"], [0, 154, "Рекрут"]
+            ];
+            for (const [base, step, title] of tiers) {
+                if (mmr >= base) {
+                    const star = Math.min(5, Math.floor((mmr - base) / step) + 1);
+                    const start = base + (star - 1) * step;
+                    const end = base + star * step;
+                    return { name: title + " " + star, next: Math.max(0, end - mmr), pct: Math.min(100, Math.round((mmr - start) / step * 100)) };
                 }
-                
-                if (mmr >= 3850) {
-                    const stars = Math.floor((mmr - 3850) / 154) + 1;
-                    return { name: `Властелин ${stars} (Ancient ${stars})`, next: 3850 + stars * 154, base: 3850 + (stars - 1) * 154, max: 3850 + stars * 154, step: 154 };
-                }
-                
-                if (mmr >= 3080) {
-                    const stars = Math.floor((mmr - 3080) / 154) + 1;
-                    return { name: `Легенда ${stars} (Legend ${stars})`, next: 3080 + stars * 154, base: 3080 + (stars - 1) * 154, max: 3080 + stars * 154, step: 154 };
-                }
-                
-                if (mmr >= 2310) {
-                    const stars = Math.floor((mmr - 2310) / 154) + 1;
-                    return { name: `Герой ${stars} (Archon ${stars})`, next: 2310 + stars * 154, base: 2310 + (stars - 1) * 154, max: 2310 + stars * 154, step: 154 };
-                }
-                
-                if (mmr >= 1540) {
-                    const stars = Math.floor((mmr - 1540) / 154) + 1;
-                    return { name: `Рыцарь ${stars} (Crusader ${stars})`, next: 1540 + stars * 154, base: 1540 + (stars - 1) * 154, max: 1540 + stars * 154, step: 154 };
-                }
-                
-                if (mmr >= 770) {
-                    const stars = Math.floor((mmr - 770) / 154) + 1;
-                    return { name: `Страж ${stars} (Guardian ${stars})`, next: 770 + stars * 154, base: 770 + (stars - 1) * 154, max: 770 + stars * 154, step: 154 };
-                }
-                
-                const stars = Math.floor(mmr / 154) + 1;
-                return { name: `Рекрут ${stars} (Herald ${stars})`, next: stars * 154, base: (stars - 1) * 154, max: stars * 154, step: 154 };
             }
+            return { name: "Рекрут 1", next: 154, pct: 0 };
+        }
 
-            function calcMMR() {
-                const current = parseFloat(document.getElementById('mmr-current').value) || 0;
-                const target = parseFloat(document.getElementById('mmr-target').value) || 0;
-                const gain = parseFloat(document.getElementById('mmr-gain').value) || 25;
-                const winrate = parseFloat(document.getElementById('mmr-winrate').value) || 0;
+        function updateMMR() {
+            const cur = parseFloat(document.getElementById("mmr-cur").value) || 0;
+            const trg = parseFloat(document.getElementById("mmr-trg").value) || 0;
+            const step = parseFloat(document.getElementById("mmr-step").value) || 25;
+            const wr = parseFloat(document.getElementById("mmr-wr").value) || 50;
 
-                const rank = getRankInfo(current);
-                document.getElementById('current-rank-badge').textContent = `Текущий ранг: ${rank.name}`;
+            const r = getRank(cur);
+            document.getElementById("rank-lbl").textContent = "🏅 " + r.name;
+            document.getElementById("rank-pct").textContent = "Прогресс: " + r.pct + "%";
+            document.getElementById("rank-bar").style.width = r.pct + "%";
+            document.getElementById("k-next").textContent = r.next;
 
-                // Прогресс до следующей звезды
-                let progressPct = 0;
-                let toNext = 0;
-                
-                if (rank.name.includes('Immortal')) {
-                    progressPct = 100;
-                    toNext = 0;
-                    document.getElementById('rank-progress-pct').textContent = 'MAX';
-                } else {
-                    const currentInStep = current - rank.base;
-                    const stepSize = rank.max - rank.base;
-                    progressPct = Math.max(0, Math.min(100, (currentInStep / stepSize) * 100));
-                    toNext = rank.next - current;
-                    document.getElementById('rank-progress-pct').textContent = progressPct.toFixed(0) + '%';
-                }
+            const diff = Math.max(0, trg - cur);
+            const wins = Math.ceil(diff / step);
+            const edge = (wr / 100) * 2 - 1;
+            const games = diff === 0 ? 0 : (edge > 0 ? Math.ceil(wins / edge) : "∞");
 
-                document.getElementById('rank-progress-bar').style.width = progressPct + '%';
-                document.getElementById('mmr-to-next').textContent = toNext;
+            document.getElementById("k-wins").textContent = wins;
+            document.getElementById("k-games").textContent = games;
+        }
 
-                // Расчет побед до цели
-                const mmrDiff = target - current;
-                let winsNeeded = 0;
-                let matchesNeeded = 0;
+        function updateWR(mode) {
+            const all = Math.max(1, parseInt(document.getElementById("wr-all").value) || 1);
+            const goal = parseFloat(document.getElementById("wr-goal").value) || 50;
+            let now = parseFloat(document.getElementById("wr-now").value) || 0;
+            let win = parseInt(document.getElementById("wr-win").value) || 0;
 
-                if (mmrDiff > 0) {
-                    winsNeeded = Math.ceil(mmrDiff / gain);
-                    if (winrate > 50) {
-                        // Формула: (Winrate * Matches) - ((100 - Winrate) * Matches) = Wins * Winrate... 
-                        // Проще: Матчи = Победы / (2 * Winrate/100 - 1)
-                        const wrFactor = (winrate / 100) - (1 - (winrate / 100)); // Превышение винрейта над 50%
-                        matchesNeeded = Math.ceil(winsNeeded / wrFactor);
-                    } else {
-                        matchesNeeded = -1; // Недостижимо
-                    }
-                }
-
-                document.getElementById('wins-to-target').textContent = winsNeeded > 0 ? winsNeeded : '0';
-                document.getElementById('matches-to-target').textContent = matchesNeeded > 0 ? matchesNeeded : (mmrDiff > 0 ? '∞' : '0');
+            if (mode === "pct") {
+                win = Math.round(all * (now / 100));
+                document.getElementById("wr-win").value = win;
+            } else {
+                now = (win / all) * 100;
+                document.getElementById("wr-now").value = now.toFixed(1);
             }
+            const loss = Math.max(0, all - win);
+            document.getElementById("w-loss").textContent = loss;
+            document.getElementById("w-diff").textContent = (win - loss >= 0 ? "+" : "") + (win - loss);
 
-            document.getElementById('mmr-current').addEventListener('input', calcMMR);
-            document.getElementById('mmr-target').addEventListener('input', calcMMR);
-            document.getElementById('mmr-gain').addEventListener('change', calcMMR);
-            document.getElementById('mmr-winrate').addEventListener('input', calcMMR);
-
-            // ==========================================
-            // БЛОК 2: КАЛЬКУЛЯТОР ВИНРЕЙТА
-            // ==========================================
-            function calcWinrate(source) {
-                const total = parseFloat(document.getElementById('wr-total').value) || 1;
-                const targetWr = parseFloat(document.getElementById('wr-target').value) || 0;
-                const currWr = parseFloat(document.getElementById('wr-current').value) || 0;
-                
-                let wins = parseFloat(document.getElementById('wr-wins').value) || 0;
-
-                if (source === 'percent') {
-                    wins = Math.round(total * (currWr / 100));
-                    document.getElementById('wr-wins').value = wins;
-                } else if (source === 'wins') {
-                    const newWr = (wins / total) * 100;
-                    document.getElementById('wr-current').value = newWr.toFixed(1);
-                }
-
-                const losses = total - wins;
-                document.getElementById('wr-losses').textContent = losses;
-
-                // Точная формула для стрика побед
-                // wins_needed = ceil((target_wr * total_matches - 100 * current_wins) / (100 - target_wr))
-                let needed = 0;
-                if (targetWr > currWr && targetWr < 100) {
-                    needed = Math.ceil((targetWr * total - 100 * wins) / (100 - targetWr));
-                }
-                
-                document.getElementById('wr-needed').textContent = needed > 0 ? needed : '0';
+            let need = 0;
+            if (goal > now && goal < 100) {
+                need = Math.ceil((goal * all - 100 * win) / (100 - goal));
             }
+            document.getElementById("w-need").textContent = need > 0 ? need : 0;
+        }
 
-            document.getElementById('wr-total').addEventListener('input', () => calcWinrate('percent'));
-            document.getElementById('wr-current').addEventListener('input', () => calcWinrate('percent'));
-            document.getElementById('wr-wins').addEventListener('input', () => calcWinrate('wins'));
-            document.getElementById('wr-target').addEventListener('input', () => calcWinrate('percent'));
-
-            // ==========================================
-            // БЛОК 3: КОНСТРУКТОР КОНФИГА DOTA 2
-            // ==========================================
-            function generateDotaCfg() {
-                let lines = ['// Autoexec.cfg for Dota 2 generated by VALVE HUB', '// Date: ' + new Date().toLocaleDateString(), ''];
-
-                if (document.getElementById('cfg-runes').checked) {
-                    lines.push(
-                        '// Камера на руны',
-                        'alias "rune_top" "dota_camera_set_lookatpos -2273 1800"',
-                        'alias "rune_bot" "dota_camera_set_lookatpos 3035 -2350"',
-                        'alias "+top_rune" "rune_top"',
-                        'alias "-top_rune" "dota_camera_set_lookatpos 0 0"',
-                        'alias "+bot_rune" "rune_bot"',
-                        'alias "-bot_rune" "dota_camera_set_lookatpos 0 0"',
-                        'bind "F1" "+top_rune"',
-                        'bind "F2" "+bot_rune"',
-                        ''
-                    );
-                }
-                if (document.getElementById('cfg-deny').checked) {
-                    lines.push('// Денай правой кнопкой', 'dota_force_right_click_attack 1', '');
-                }
-                if (document.getElementById('cfg-opt').checked) {
-                    lines.push('// Оптимизация', 'dota_screen_shake 0', 'fps_max 0', 'engine_no_focus_sleep 0', '');
-                }
-                if (document.getElementById('cfg-cast').checked) {
-                    lines.push('// Быстрый каст', 'dota_ability_quick_cast 1', 'dota_smart_doubletap 1', '');
-                }
-                if (document.getElementById('cfg-range').checked) {
-                    lines.push('// Дальность способностей', 'dota_disable_range_finder 0', '');
-                }
-
-                lines.push('// Конец конфига');
-                
-                const result = lines.join('\n');
-                document.getElementById('dota-cfg-output').textContent = result;
-                return result;
+        function buildCfg() {
+            const mm = document.getElementById("c-minimap").value;
+            document.getElementById("mm-size-val").textContent = mm;
+            const lines = ["// VALVE HUB Dota 2 autoexec.cfg", "dota_minimap_hero_size " + mm];
+            if (document.getElementById("c-runes").checked) {
+                lines.push('alias "+top_rune" "dota_camera_set_lookatpos -2273 1800"', 'alias "-top_rune" "dota_camera_set_lookatpos 0 0"', 'alias "+bot_rune" "dota_camera_set_lookatpos 3035 -2350"', 'alias "-bot_rune" "dota_camera_set_lookatpos 0 0"', 'bind "F1" "+top_rune"', 'bind "F2" "+bot_rune"');
             }
+            if (document.getElementById("c-deny").checked) lines.push("dota_force_right_click_attack 1");
+            if (document.getElementById("c-opt").checked) lines.push("dota_screen_shake 0", "fps_max 0", "engine_no_focus_sleep 0");
+            if (document.getElementById("c-cast").checked) lines.push("dota_ability_quick_cast 1", "dota_smart_doubletap 1");
+            if (document.getElementById("c-range").checked) lines.push("dota_disable_range_finder 0");
+            const txt = lines.join("\n");
+            document.getElementById("cfg-out").textContent = txt;
+            return txt;
+        }
 
-            document.querySelectorAll('.checkbox-item input').forEach(el => {
-                el.addEventListener('change', generateDotaCfg);
-            });
+        function setPreset(p) {
+            document.getElementById("c-runes").checked = true;
+            document.getElementById("c-opt").checked = true;
+            document.getElementById("c-range").checked = true;
+            document.getElementById("c-deny").checked = (p === "yatoro" || p === "collapse");
+            document.getElementById("c-cast").checked = (p !== "mira");
+            document.getElementById("c-minimap").value = p === "mira" ? "1000" : (p === "collapse" ? "900" : "800");
+            buildCfg();
+        }
 
-            document.getElementById('btn-copy-dota-cfg').addEventListener('click', () => {
-                const text = document.getElementById('dota-cfg-output').textContent;
-                navigator.clipboard.writeText(text).then(() => {
-                    const btn = document.getElementById('btn-copy-dota-cfg');
-                    const orig = btn.textContent;
-                    btn.textContent = '✅ Скопировано!';
-                    btn.style.background = 'var(--green)';
-                    btn.style.color = '#fff';
-                    setTimeout(() => {
-                        btn.textContent = orig;
-                        btn.style.background = '';
-                        btn.style.color = '';
-                    }, 2000);
-                });
-            });
+        function rankTierLabel(t) {
+            if (!t) return "Скрыт / Калибровка";
+            const names = ["", "Рекрут", "Страж", "Рыцарь", "Герой", "Легенда", "Властелин", "Божество", "Титан"];
+            const r = Math.floor(t / 10), s = t % 10;
+            return r === 8 ? "Титан (Immortal)" : (names[r] ? names[r] + " " + s : "Неизвестно");
+        }
 
-            document.getElementById('btn-download-dota-cfg').addEventListener('click', () => {
-                const text = generateDotaCfg();
-                const blob = new Blob([text], { type: 'text/plain' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'autoexec.cfg';
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-            });
+        async function runScan() {
+            const q = document.getElementById("steam-q").value.trim();
+            const out = document.getElementById("scan-out");
+            if (!q) return;
+            out.innerHTML = '<div class="player-card">⏳ Загружаем профиль Steam и матчи Dota 2...</div>';
+            try {
+                const res = await fetch(API_BASE + "/api/steam-player?id=" + encodeURIComponent(q));
+                const d = await res.json();
+                if (!d.ok) { out.innerHTML = '<div class="player-card">⚠️ ' + (d.error || "Профиль не найден") + '</div>'; return; }
 
-            // ==========================================
-            // ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ
-            // ==========================================
-            calcMMR();
-            calcWinrate('percent');
-            generateDotaCfg();
-                        const API_BASE = "https://" + "valvehub-api.pepeeror.workers.dev";
-            const stBtn = document.getElementById('dota-steam-btn');
-            const stInp = document.getElementById('dota-steam-input');
-            const stRes = document.getElementById('dota-steam-res');
-
-            async function checkDotaSteam() {
-                const val = stInp.value.trim();
-                if (!val) return;
-                stRes.innerHTML = '⏳ Загружаем профиль Steam...';
+                let extra = "";
                 try {
-                    const r = await fetch(`${API_BASE}/api/steam-player?id=${encodeURIComponent(val)}`);
-                    const d = await r.json();
-                    if (!d.ok) {
-                        stRes.innerHTML = `⚠️ ${d.error || 'Профиль не найден'}`;
-                        return;
+                    const [pR, wlR, mR] = await Promise.all([
+                        fetch("https://opendota.com" + d.account_id),
+                        fetch("https://opendota.com" + d.account_id + "/wl"),
+                        fetch("https://opendota.com" + d.account_id + "/recentMatches")
+                    ]);
+                    const p = await pR.json(), wl = await wlR.json(), ms = await mR.json();
+                    const total = (wl.win || 0) + (wl.lose || 0);
+                    const wr = total > 0 ? ((wl.win / total) * 100).toFixed(1) : 0;
+                    if (total > 0) {
+                        document.getElementById("wr-all").value = total;
+                        document.getElementById("wr-now").value = wr;
+                        document.getElementById("mmr-wr").value = wr;
+                        updateWR("pct"); updateMMR();
                     }
-                    stRes.innerHTML = `
-                        <div style="display:flex;align-items:center;gap:14px;background:var(--bg-input);padding:12px;border-radius:10px;border:1px solid var(--border);flex-wrap:wrap;">
-                            <img src="${d.avatar}" alt="" style="width:48px;height:48px;border-radius:8px;">
-                            <div style="flex:1;min-width:180px;">
-                                <div style="font-weight:700;color:#fff;">${d.name}</div>
-                                <div style="font-size:12px;">Friend ID: <b>${d.account_id}</b> • SteamID64: ${d.steamid64}</div>
-                            </div>
-                            <div style="font-size:12px;">
-                                ${d.vac_banned ? '🚫 VAC BAN' : '✅ VAC: Чисто'} • ${d.privacy === 'public' ? '🌍 Открыт' : '🔒 Закрыт'}
-                            </div>
-                        </div>`;
-                } catch (e) {
-                    stRes.innerHTML = '⚠️ Ошибка связи с API';
-                }
-            }
-            stBtn.addEventListener('click', checkDotaSteam);
-            stInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') checkDotaSteam(); });
+                    const pills = Array.isArray(ms) ? ms.slice(0, 5).map(m => {
+                        const rad = m.player_slot < 128;
+                        const won = (rad && m.radiant_win) || (!rad && !m.radiant_win);
+                        return '<span class="m-pill ' + (won ? "win" : "loss") + '">' + (won ? "W" : "L") + " " + m.kills + "/" + m.deaths + "/" + m.assists + "</span>";
+                    }).join("") : "";
+                    extra = '<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+                        '<div>🏅 Медаль: <b style="color:var(--gold);">' + rankTierLabel(p.rank_tier) + '</b> • Винрейт: <b style="color:var(--green);">' + wr + '%</b> (' + (wl.win || 0) + 'W / ' + (wl.lose || 0) + 'L)</div>' +
+                        '<div class="match-pills">' + (pills || '<span style="font-size:12px;color:var(--text-muted);">Матчи скрыты</span>') + '</div></div>';
+                } catch (e) {}
 
+                out.innerHTML = '<div class="player-card"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">' +
+                    '<img src="' + d.avatar + '" alt="" style="width:52px;height:52px;border-radius:10px;">' +
+                    '<div style="flex:1;min-width:180px;"><div style="font-weight:800;font-size:16px;color:#fff;">' + d.name + '</div>' +
+                    '<div style="font-size:12px;color:var(--text-muted);">Friend ID: <b>' + d.account_id + '</b> • SteamID64: ' + d.steamid64 + '</div></div>' +
+                    '<div style="font-size:12px;font-weight:700;">' + (d.vac_banned ? "🚫 VAC BAN" : "✅ VAC: Чисто") + ' • ' + (d.privacy === "public" ? "🌍 Открыт" : "🔒 Закрыт") + '</div></div>' + extra + '</div>';
+            } catch (e) {
+                out.innerHTML = '<div class="player-card">⚠️ Ошибка связи с сервером</div>';
+            }
+        }
+
+        window.onload = function() {
+            ["mmr-cur","mmr-trg","mmr-wr"].forEach(id => document.getElementById(id).oninput = updateMMR);
+            document.getElementById("mmr-step").onchange = updateMMR;
+            document.getElementById("wr-all").oninput = () => updateWR("pct");
+            document.getElementById("wr-goal").oninput = () => updateWR("pct");
+            document.getElementById("wr-now").oninput = () => updateWR("pct");
+            document.getElementById("wr-win").oninput = () => updateWR("win");
+            ["c-runes","c-deny","c-opt","c-cast","c-range"].forEach(id => document.getElementById(id).onchange = buildCfg);
+            document.getElementById("c-minimap").oninput = buildCfg;
+            document.getElementById("btn-cp-cfg").onclick = () => navigator.clipboard.writeText(buildCfg());
+            document.getElementById("btn-dl-cfg").onclick = () => {
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(new Blob([buildCfg()], { type: "text/plain" }));
+                a.download = "autoexec.cfg";
+                a.click();
+            };
+            document.getElementById("btn-scan").onclick = runScan;
+            document.getElementById("steam-q").onkeydown = (e) => { if (e.key === "Enter") runScan(); };
+            updateMMR();
+            updateWR("pct");
+            buildCfg();
         };
     </script>
-    
     <script src="nav.js"></script>
 </body>
 </html>
