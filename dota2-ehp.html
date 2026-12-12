@@ -3,107 +3,131 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Умный Контрпик-помощник драфта Dota 2 — Герои и Предметы | VALVE HUB</title>
-    <meta name="description" content="Подбор контрпиков и обязательных предметов против вражеского драфта Dota 2 в реальном времени во время стадии пиков.">
+    <title>Тайминги Dota 2 (Стаки, Рошан, Руны) | VALVE HUB</title>
+    <meta name="description" content="Живой трекер таймингов карты Dota 2: стаки, отводы, руны, Терзатель и Рошан. Калькулятор респавна Аегиса и шпаргалка секунд стака.">
     <link rel="stylesheet" href="style.css">
-    <link href="https://googleapis.com" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-        .enemy-slots {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 10px;
-            margin-bottom: 16px;
-        }
-        @media (max-width: 720px) { .enemy-slots { grid-template-columns: repeat(2, 1fr); } }
-        .enemy-slot {
-            background: var(--bg-input);
-            border: 1px dashed var(--border);
-            border-radius: 10px;
-            padding: 12px 10px;
+        .timer-display {
+            font-size: 72px;
+            font-weight: 800;
             text-align: center;
-            min-height: 64px;
+            color: var(--accent);
+            font-family: monospace;
+            margin: 20px 0;
+            text-shadow: 0 0 20px rgba(59, 130, 246, 0.3);
+        }
+        .timer-controls {
             display: flex;
-            flex-direction: column;
             justify-content: center;
-            align-items: center;
-            position: relative;
-        }
-        .enemy-slot.filled {
-            border-style: solid;
-            border-color: var(--red);
-            background: rgba(239, 68, 68, 0.12);
-        }
-        .remove-hero {
-            position: absolute;
-            top: 4px;
-            right: 6px;
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            cursor: pointer;
-            font-size: 13px;
-        }
-        .hero-pool {
-            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
             flex-wrap: wrap;
-            gap: 7px;
-            margin-top: 12px;
-            max-height: 190px;
-            overflow-y: auto;
-            padding: 4px 2px;
         }
-        .hero-chip {
-            background: var(--bg-input);
-            border: 1px solid var(--border);
-            color: var(--text-main);
-            padding: 6px 11px;
-            border-radius: 8px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: 0.15s;
+        .timer-controls .btn {
+            width: auto;
+            padding: 10px 30px;
         }
-        .hero-chip:hover { border-color: var(--accent); color: #fff; }
-        .hero-chip.picked { opacity: 0.35; pointer-events: none; }
-        .rec-grid {
+        
+        .event-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 16px;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
         }
-        @media (max-width: 820px) { .rec-grid { grid-template-columns: 1fr; } }
-        .rec-card {
+        .event-card {
             background: var(--bg-input);
             border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 12px 14px;
-            margin-bottom: 10px;
+            border-radius: 8px;
+            padding: 15px;
+            transition: all 0.3s ease;
+            opacity: 0.4;
+            filter: grayscale(1);
         }
-        .rec-head {
+        .event-card.active {
+            opacity: 1;
+            filter: grayscale(0);
+            border-color: var(--accent);
+            background: rgba(59, 130, 246, 0.1);
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.2);
+            transform: scale(1.02);
+        }
+        .event-card.active.gold { border-color: var(--gold); background: rgba(245, 158, 11, 0.1); box-shadow: 0 0 15px rgba(245, 158, 11, 0.2); }
+        .event-card.active.green { border-color: var(--green); background: rgba(16, 185, 129, 0.1); box-shadow: 0 0 15px rgba(16, 185, 129, 0.2); }
+        .event-card.active.red { border-color: var(--red); background: rgba(239, 68, 68, 0.1); box-shadow: 0 0 15px rgba(239, 68, 68, 0.2); }
+        
+        .event-title {
+            font-weight: 800;
+            font-size: 15px;
+            color: #fff;
+            margin-bottom: 5px;
+        }
+        .event-desc {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        
+        /* Roshan styles */
+        .roshan-input-group {
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .roshan-result {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+        .roshan-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 8px;
-            margin-bottom: 4px;
+            padding: 10px 0;
+            border-bottom: 1px dashed var(--border);
         }
-        .score-pill {
-            background: rgba(16, 185, 129, 0.18);
-            color: var(--green);
-            padding: 2px 8px;
-            border-radius: 6px;
-            font-size: 11px;
-            font-weight: 800;
+        .roshan-row:last-child { border-bottom: none; }
+        .roshan-label { color: var(--text-muted); font-size: 14px; }
+        .roshan-value { font-weight: 800; font-size: 18px; color: #fff; }
+        .roshan-value.aegis { color: var(--green); }
+        .roshan-value.min { color: var(--gold); }
+        .roshan-value.max { color: var(--red); }
+
+        /* Table */
+        .stack-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
         }
-        .item-pill {
-            background: rgba(245, 158, 11, 0.18);
-            color: var(--gold);
-            padding: 2px 8px;
-            border-radius: 6px;
-            font-size: 11px;
+        .stack-table th {
+            text-align: left;
+            font-size: 12px;
+            color: var(--text-muted);
+            padding: 10px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-input);
+        }
+        .stack-table td {
+            padding: 10px;
+            border-bottom: 1px solid var(--border);
+            font-size: 13px;
+        }
+        .time-badge {
+            background: rgba(59, 130, 246, 0.2);
+            color: var(--accent);
+            padding: 2px 6px;
+            border-radius: 4px;
             font-weight: 800;
+            font-family: monospace;
+            font-size: 14px;
         }
     </style>
 </head>
 <body>
+
     <header>
         <div class="nav-container">
             <a href="index.html" class="logo">VALVE<span>HUB</span></a>
@@ -112,41 +136,111 @@
     </header>
 
     <main>
-        <div style="margin-bottom: 24px;">
-            <h1 style="font-size: 28px; margin-bottom: 8px;">🎯 Умный Контрпик-помощник драфта Dota 2</h1>
-            <p style="color: var(--text-muted);">Выберите до 5 героев противника — сервис мгновенно подберёт лучших контрпиков и обязательные предметы против этого драфта.</p>
+        <div style="margin-bottom: 30px;">
+            <h1 style="font-size: 28px; margin-bottom: 10px;">Тайминги Dota 2</h1>
+            <p style="color: var(--text-muted);">Живой трекер событий карты и калькулятор Рошана.</p>
         </div>
 
+        <!-- БЛОК 1: Живой таймер -->
         <section class="calculator-section">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-                <h2 class="calc-title" style="margin:0;">1. Пик противника (до 5 героев)</h2>
-                <div style="display:flex;gap:8px;">
-                    <button id="btn-copy-draft" class="btn" style="padding:7px 14px;font-size:12px;background:rgba(59,130,246,0.18);color:var(--accent);">📋 Копировать предметы в чат</button>
-                    <button id="btn-clear-draft" class="btn" style="padding:7px 14px;font-size:12px;background:rgba(239,68,68,0.14);color:var(--red);">✕ Очистить</button>
+            <h2 class="calc-title">⏱️ Блок 1: Live Match Helper</h2>
+            
+            <div class="timer-display" id="timer-display">00:00</div>
+            
+            <div class="timer-controls">
+                <button id="btn-start" class="btn">▶ Старт</button>
+                <button id="btn-pause" class="btn" style="display: none; background: rgba(245, 158, 11, 0.2); color: var(--gold); border-color: var(--gold);">⏸ Пауза</button>
+                <button id="btn-reset" class="btn" style="background: rgba(239, 68, 68, 0.1); color: var(--red); border-color: rgba(239, 68, 68, 0.2);">⏹ Сброс</button>
+            </div>
+            
+            <div style="display: flex; justify-content: center; gap: 15px; margin-bottom: 20px; align-items: center;">
+                <label style="margin: 0;">Ввести время вручную (MM:SS):</label>
+                <input type="text" id="manual-time" value="00:00" placeholder="00:00" style="width: 100px; text-align: center;">
+                <div style="display: flex; align-items: center; gap: 5px;">
+                    <input type="checkbox" id="sound-toggle" style="width: 16px; height: 16px; accent-color: var(--accent);">
+                    <label for="sound-toggle" style="margin: 0; font-size: 12px; cursor: pointer;">Звук</label>
                 </div>
             </div>
 
-            <div class="enemy-slots" id="enemy-slots"></div>
-
-            <input type="text" id="hero-search" placeholder="Быстрый поиск героя (Phantom Assassin, Падж, Axe, Инвокер, Huskar...)" oninput="renderPool()">
-            <div class="hero-pool" id="hero-pool"></div>
+            <div class="event-grid" id="events-grid">
+                <!-- Карточки генерируются через JS -->
+            </div>
         </section>
 
+        <!-- БЛОК 2: Рошан -->
         <section class="calculator-section">
-            <h2 class="calc-title">2. Рекомендации против этого драфта</h2>
-            <div class="rec-grid">
-                <div>
-                    <h3 style="font-size:15px;margin-bottom:10px;color:var(--green);">🛡️ Лучшие контрпики героев</h3>
-                    <div id="counter-heroes-list">
-                        <div style="color:var(--text-muted);font-size:13px;">Выберите хотя бы одного вражеского героя выше.</div>
-                    </div>
+            <h2 class="calc-title">🛡️ Блок 2: Таймер Рошана и Аегиса</h2>
+            
+            <div class="roshan-input-group">
+                <div class="form-group" style="margin: 0; flex: 1;">
+                    <label>Время убийства Рошана (MM:SS)</label>
+                    <input type="text" id="roshan-kill-time" value="24:15" placeholder="24:15">
                 </div>
-                <div>
-                    <h3 style="font-size:15px;margin-bottom:10px;color:var(--gold);">🎒 Обязательные предметы против пика</h3>
-                    <div id="counter-items-list">
-                        <div style="color:var(--text-muted);font-size:13px;">Список ключевых слотов появится автоматически.</div>
-                    </div>
+                <div class="form-group" style="margin: 0;">
+                    <label>Номер Рошана</label>
+                    <select id="roshan-number">
+                        <option value="1">1-й Рошан</option>
+                        <option value="2">2-й Рошан</option>
+                        <option value="3">3-й+ Рошан</option>
+                    </select>
                 </div>
+                <button id="btn-roshan" class="btn" style="width: auto;">Зафиксировать</button>
+            </div>
+
+            <div id="roshan-result-box" class="roshan-result" style="display: none;">
+                <div class="roshan-row">
+                    <span class="roshan-label">Исчезновение Аегиса (+5 мин):</span>
+                    <span class="roshan-value aegis" id="ros-aegis">—</span>
+                </div>
+                <div class="roshan-row">
+                    <span class="roshan-label">Мин. окно респавна (+8 мин):</span>
+                    <span class="roshan-value min" id="ros-min">—</span>
+                </div>
+                <div class="roshan-row">
+                    <span class="roshan-label">Макс. окно респавна (+11 мин):</span>
+                    <span class="roshan-value max" id="ros-max">—</span>
+                </div>
+                <div class="roshan-row" style="margin-top: 10px; background: rgba(59, 130, 246, 0.1); border-radius: 6px; padding: 10px;">
+                    <span class="roshan-label" style="font-weight: 600; color: #fff;">Доп. дроп:</span>
+                    <span id="ros-loot" style="font-size: 14px; color: var(--gold); font-weight: 600;"></span>
+                </div>
+            </div>
+        </section>
+
+        <!-- БЛОК 3: Шпаргалка стаков -->
+        <section class="calculator-section">
+            <h2 class="calc-title">📋 Блок 3: Шпаргалка стаков и отводов</h2>
+            
+            <div class="filters" style="margin-bottom: 15px; justify-content: flex-start;">
+                <button class="filter-btn active" data-side="all">Все лагеря</button>
+                <button class="filter-btn" data-side="radiant">Силы Света</button>
+                <button class="filter-btn" data-side="dire">Силы Тьмы</button>
+            </div>
+
+            <table class="stack-table">
+                <thead>
+                    <tr>
+                        <th>Лагерь</th>
+                        <th>Сторона</th>
+                        <th>Секунда стака</th>
+                        <th>Совет</th>
+                    </tr>
+                </thead>
+                <tbody id="stack-tbody">
+                    <!-- Заполняется через JS -->
+                </tbody>
+            </table>
+        </section>
+
+        <section class="faq-section">
+            <h2 style="font-size: 22px; margin-bottom: 20px; color: #fff;">FAQ</h2>
+            <div class="faq-item">
+                <h3>Как делать двойной стак в Dota 2?</h3>
+                <p>Двойной стак делается, когда вы успеваете ударить один лагерь на :53, а второй — на :55. Это возможно только если лагеря находятся рядом (например, два лагеря на миду или в лесу), и у вас есть герой с быстрым перемещением (например, Queen of Pain, Storm Spirit или кто-то с Blink Dagger).</p>
+            </div>
+            <div class="faq-item">
+                <h3>Когда выгодно отводить крипов (пуллить)?</h3>
+                <p>Отвод крипов выгоден, когда ваша линия стоит под вражеской вышкой, и вы не можете безопасно добивать. Отводя крипов в свой лес, вы забираете опыт и золото себе, а также лишаете вражеского оффлейнера ресурсов. Идеальное время для отвода — на :15 или :45 каждой минуты.</p>
             </div>
         </section>
     </main>
@@ -154,210 +248,260 @@
     <footer>
         <p>&copy; 2026 VALVE HUB — Инструменты для игроков и трейдеров CS2, Dota 2 и TF2</p>
     </footer>
+
     <script>
-        let ALL_HEROES = [];
-        let pickedEnemies = [];
+        window.onload = function() {
+            // ==========================================
+            // БЛОК 1: ТАЙМЕР
+            // ==========================================
+            let timerInterval = null;
+            let currentSeconds = 0;
+            let isRunning = false;
+            
+            const display = document.getElementById('timer-display');
+            const btnStart = document.getElementById('btn-start');
+            const btnPause = document.getElementById('btn-pause');
+            const btnReset = document.getElementById('btn-reset');
+            const manualInput = document.getElementById('manual-time');
+            const soundToggle = document.getElementById('sound-toggle');
 
-        const RU_ALIASES = {
-            "antimage": "Антимаг", "axe": "Акс", "bane": "Бейн", "bloodseeker": "Бладсикер",
-            "crystal_maiden": "ЦМка", "drow_ranger": "Дровка", "earthshaker": "Шейкер",
-            "juggernaut": "Джаггернаут", "mirana": "Мирана", "morphling": "Морф",
-            "nevermore": "СФ Shadow Fiend", "phantom_lancer": "ПЛ Фантом Лансер", "puck": "Пак",
-            "pudge": "Пудж Падж", "razor": "Разор", "sand_king": "СК Сэнд Кинг",
-            "storm_spirit": "Шторм", "sven": "Свен", "tiny": "Тини", "vengefulspirit": "Венга",
-            "windrunner": "ВРка Виндрейнджер", "zuus": "Зевс", "kunkka": "Кунка",
-            "lina": "Лина", "lion": "Лион", "shadow_shaman": "Шаман", "slardar": "Слардар",
-            "tidehunter": "Тайд", "witch_doctor": "ВД Вич Доктор", "lich": "Лич",
-            "riki": "Рики", "enigma": "Энигма", "tinker": "Тинкер", "sniper": "Снайпер",
-            "necrolyte": "Некрофос", "warlock": "Варлок", "beastmaster": "Бистмастер",
-            "queenofpain": "Квопа", "venomancer": "Веномансер", "faceless_void": "Войд",
-            "skeleton_king": "ВК Врейс Кинг", "death_prophet": "ДП Банша", "phantom_assassin": "ПА Мортра",
-            "pugna": "Пугна", "templar_assassin": "ТА Темпларка", "viper": "Вайпер",
-            "luna": "Луна", "dragon_knight": "ДК Драгон Найт", "dazzle": "Даззл",
-            "rattletrap": "Клокверк", "leshrac": "Лешрак", "furion": "Фурион",
-            "life_stealer": "Гуля Найкс", "dark_seer": "Дарк Сир", "clinkz": "Клинкз Боник",
-            "omniknight": "Омник", "enchantress": "Энча", "huskar": "Хускар",
-            "night_stalker": "Баланар НС", "broodmother": "Бруда", "bounty_hunter": "БХ",
-            "weaver": "Вивер", "jakiro": "Джакиро", "batrider": "Бэтрайдер",
-            "chen": "Чен", "spectre": "Спектра", "ancient_apparition": "Аппарат",
-            "doom_bringer": "Дум", "ursa": "Урса", "spirit_breaker": "Бара",
-            "gyrocopter": "Гирокоптер", "alchemist": "Алхимик", "invoker": "Инвокер",
-            "silencer": "Сайленсер", "obsidian_destroyer": "ОД", "lycan": "Ликан",
-            "brewmaster": "Брюмастер", "shadow_demon": "ШД", "lone_druid": "Лон Друид",
-            "chaos_knight": "ЦК Хаос Найт", "meepo": "Мипо", "treant": "Трент",
-            "ogre_magi": "Огр", "undying": "Зомби Андаинг", "rubick": "Рубик",
-            "disruptor": "Дизраптор", "nyx_assassin": "Никс", "naga_siren": "Нага",
-            "keeper_of_the_light": "Котл", "wisp": "Висп Ио", "visage": "Визаж",
-            "slark": "Сларк", "medusa": "Медуза", "troll_warlord": "Тролль",
-            "centaur": "Кентавр", "magnataur": "Магнус", "shredder": "Тимбер",
-            "bristleback": "Бристлбек", "tusk": "Тускар", "skywrath_mage": "Скаймаг",
-            "abaddon": "Абаддон", "elder_titan": "Элдер Титан", "legion_commander": "Легионка ЛК",
-            "techies": "Течис Минер", "ember_spirit": "Эмбер", "earth_spirit": "Земеля",
-            "abyssal_underlord": "Андерлорд", "terrorblade": "ТБ Террорблейд", "phoenix": "Феникс",
-            "oracle": "Оракл", "winter_wyvern": "Виверна", "arc_warden": "Арк Варден",
-            "monkey_king": "МК Манки Кинг", "dark_willow": "Виллоу Фея", "pangolier": "Пангольер",
-            "grimstroke": "Гримстрок", "hoodwink": "Белка Худвинк", "void_spirit": "Войд Спирит",
-            "snapfire": "Бабка Снапфаер", "mars": "Марс", "dawnbreaker": "ДБ Валора",
-            "marci": "Марси", "primal_beast": "Праймал Бист", "muerta": "Муэрта",
-            "ringmaster": "Рингмастер", "kez": "Кез"
-        };
-
-        const RULES = [
-            { enemies: ["phantom_assassin","windrunner","riki","arc_warden","brewmaster","butterfly"], item: "Monkey King Bar (MKB)", why: "Пробивает уклонение и промахи", heroes: ["Axe", "Razor", "Lina", "Primal Beast", "Mars"] },
-            { enemies: ["bristleback","huskar","spectre","phantom_assassin","tidehunter","dragon_knight","timbersaw","shredder","viper"], item: "Silver Edge", why: "Отключает смертоносные пассивки (Break)", heroes: ["Viper", "Shadow Demon", "Doom", "Slark", "Necrophos"] },
-            { enemies: ["huskar","necrolyte","alchemist","morphling","pudge","dragon_knight","life_stealer","bristleback","io","wisp","abaddon"], item: "Spirit Vessel / Skadi / Shiva", why: "Режет сильный отхил и регенерацию", heroes: ["Ancient Apparition", "Doom", "Viper", "Necrophos", "Venomancer"] },
-            { enemies: ["phantom_lancer","naga_siren","chaos_knight","meepo","broodmother","terrorblade"], item: "Mjollnir / Battle Fury / Radiance", why: "Стирает иллюзии и призывных существ", heroes: ["Earthshaker", "Sven", "Leshrac", "Axe", "Underlord"] },
-            { enemies: ["necrolyte","pugna","windrunner","ursa","omnknnight","omniknight","abaddon","death_prophet","ember_spirit"], item: "Nullifier", why: "Снимает Ghost, Eul, Windrun и сейвы", heroes: ["Shadow Demon", "Oracle", "Doom", "Invoker", "Riki"] },
-            { enemies: ["invoker","zuus","tinker","skywrath_mage","leshrac","lina","lion","shadow_shaman","earthshaker","sand_king"], item: "Black King Bar / Pipe of Insight", why: "Защита от прокаста и длительного контроля", heroes: ["Anti-Mage", "Lifestealer", "Juggernaut", "Puck", "Nyx Assassin"] },
-            { enemies: ["riki","clinkz","bounty_hunter","nyx_assassin","weaver","mirana","invoker","slark"], item: "Dust / Sentry / Gem of True Sight", why: "Контроль невидимости на карте и в драке", heroes: ["Slardar", "Bounty Hunter", "Zeus", "Spirit Breaker", "Bloodseeker"] },
-            { enemies: ["legion_commander","axe","pudge","faceless_void","bane","batrider","bloodseeker"], item: "Eul's Scepter / Linken's Sphere / Lotus", why: "Сбивает инициацию, дуэль и фокус-ульт", heroes: ["Oracle", "Shadow Demon", "Dazzle", "Vengeful Spirit", "Winter Wyvern"] },
-            { enemies: ["medusa","wraith_king","skeleton_king","storm_spirit","leshrac","morphling"], item: "Diffusal Blade / Disperser", why: "Выжигает ману и лишает способностей", heroes: ["Anti-Mage", "Nyx Assassin", "Invoker", "Phantom Lancer", "Lion"] }
-        ];
-
-        async function loadAllHeroes() {
-            const cached = localStorage.getItem("vh_dota_heroes_v1");
-            if (cached) {
-                try { ALL_HEROES = JSON.parse(cached); } catch (e) {}
+            function formatTime(secs) {
+                const m = Math.floor(secs / 60);
+                const s = secs % 60;
+                return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
             }
-            if (!ALL_HEROES.length) {
+
+            function playBeep() {
+                if (!soundToggle.checked) return;
                 try {
-                    const r = await fetch("https://opendota.com");
-                    const raw = await r.json();
-                    ALL_HEROES = raw.map(h => {
-                        const slug = h.name.replace("npc_dota_hero_", "");
-                        return {
-                            id: h.id,
-                            slug,
-                            name: h.localized_name,
-                            ru: RU_ALIASES[slug] || "",
-                            attr: h.primary_attr,
-                            roles: h.roles || [],
-                            icon: "https://steamstatic.com" + h.icon
-                        };
-                    }).sort((a, b) => a.name.localeCompare(b.name));
-                    localStorage.setItem("vh_dota_heroes_v1", JSON.stringify(ALL_HEROES));
-                } catch (e) {
-                    ALL_HEROES = Object.entries(RU_ALIASES).map(([slug, ru], i) => ({
-                        id: i + 1, slug, name: slug.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()), ru, attr: "all", roles: [], icon: ""
-                    }));
+                    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    const oscillator = audioCtx.createOscillator();
+                    const gainNode = audioCtx.createGain();
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+                    oscillator.type = 'sine';
+                    oscillator.frequency.value = 800;
+                    gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+                    oscillator.start();
+                    oscillator.stop(audioCtx.currentTime + 0.2);
+                } catch(e) {}
+            }
+
+            // События
+            const events = [
+                { id: 'stack', title: 'СТАК крипов', desc: 'Удар на :53 - :55', color: 'gold' },
+                { id: 'pull', title: 'ОТВОД (пулл)', desc: 'На :15 или :45', color: 'green' },
+                { id: 'runes', title: 'Руны', desc: 'Спавн на реке', color: 'blue' },
+                { id: 'lotus', title: 'Лотосы', desc: 'Спавн в прудах', color: 'blue' },
+                { id: 'wisdom', title: 'Руны Мудрости', desc: 'Опыт для саппортов', color: 'gold' },
+                { id: 'tormentor', title: 'Терзатель', desc: 'Aghanim\'s Shard', color: 'red' },
+                { id: 'neutrals', title: 'Нейтральные предметы', desc: 'Смена разряда', color: 'green' }
+            ];
+
+            // Инициализация карточек
+            const grid = document.getElementById('events-grid');
+            events.forEach(ev => {
+                const card = document.createElement('div');
+                card.className = 'event-card';
+                card.id = 'event-' + ev.id;
+                card.innerHTML = `
+                    <div class="event-title">${ev.title}</div>
+                    <div class="event-desc">${ev.desc}</div>
+                `;
+                grid.appendChild(card);
+            });
+
+            function updateEvents(secs) {
+                const m = Math.floor(secs / 60);
+                const s = secs % 60;
+
+                // Сброс всех
+                document.querySelectorAll('.event-card').forEach(c => c.classList.remove('active', 'gold', 'green', 'red', 'blue'));
+
+                // Стак (45-52 сек)
+                if (s >= 45 && s <= 52) {
+                    const el = document.getElementById('event-stack');
+                    el.classList.add('active', 'gold');
+                }
+                // Отвод (15 или 45)
+                if (s >= 13 && s <= 17 || s >= 43 && s <= 47) {
+                    const el = document.getElementById('event-pull');
+                    el.classList.add('active', 'green');
+                }
+                // Руны (каждые 2 минуты на 0-й секунде)
+                if (m % 2 === 0 && s >= 55 || m % 2 === 1 && s <= 5) {
+                    const el = document.getElementById('event-runes');
+                    el.classList.add('active', 'blue');
+                }
+                // Лотосы (каждые 3 минуты на 0-й секунде)
+                if (m % 3 === 0 && s >= 55 || m % 3 === 1 && s <= 5) {
+                    const el = document.getElementById('event-lotus');
+                    el.classList.add('active', 'blue');
+                }
+                // Руны Мудрости (каждые 7 минут)
+                if (m % 7 === 0 && s >= 55 || m % 7 === 1 && s <= 5) {
+                    const el = document.getElementById('event-wisdom');
+                    el.classList.add('active', 'gold');
+                }
+                // Терзатель (с 20:00)
+                if (m >= 20 && s >= 0) {
+                    const el = document.getElementById('event-tormentor');
+                    el.classList.add('active', 'red');
+                }
+                // Нейтральные предметы
+                const neutralMins = [7, 17, 27, 37, 60];
+                if (neutralMins.includes(m) && s >= 55 || neutralMins.includes(m+1) && s <= 5) {
+                    const el = document.getElementById('event-neutrals');
+                    el.classList.add('active', 'green');
                 }
             }
-            renderSlots();
-            renderPool();
-        }
 
-        function renderSlots() {
-            const box = document.getElementById("enemy-slots");
-            let html = "";
-            for (let i = 0; i < 5; i++) {
-                const h = pickedEnemies[i];
-                if (h) {
-                    html += `<div class="enemy-slot filled">
-                        <button class="remove-hero" onclick="removeEnemy(${i})">✕</button>
-                        ${h.icon ? `<img src="${h.icon}" alt="" style="width:28px;height:28px;margin-bottom:4px;">` : ""}
-                        <b style="font-size:13px;">${h.name}</b>
-                        <small style="color:var(--text-muted);font-size:10px;">${h.ru.split(" ")[0] || ""}</small>
-                    </div>`;
-                } else {
-                    html += `<div class="enemy-slot"><span style="color:var(--text-muted);font-size:12px;">Слот #${i + 1}</span></div>`;
+            function tick() {
+                currentSeconds++;
+                display.textContent = formatTime(currentSeconds);
+                manualInput.value = formatTime(currentSeconds);
+                updateEvents(currentSeconds);
+                
+                // Звук на ключевых секундах
+                const s = currentSeconds % 60;
+                if (s === 45 || s === 53) {
+                    playBeep();
                 }
             }
-            box.innerHTML = html;
-            analyzeDraft();
-        }
 
-        function renderPool() {
-            const q = document.getElementById("hero-search").value.trim().toLowerCase();
-            const pickedSlugs = new Set(pickedEnemies.map(x => x.slug));
-            const filtered = ALL_HEROES.filter(h =>
-                h.name.toLowerCase().includes(q) || h.ru.toLowerCase().includes(q) || h.slug.includes(q)
-            );
-            document.getElementById("hero-pool").innerHTML = filtered.map(h => `
-                <button class="hero-chip ${pickedSlugs.has(h.slug) ? "picked" : ""}" onclick="pickEnemy('${h.slug}')" style="display:inline-flex;align-items:center;gap:6px;">
-                    ${h.icon ? `<img src="${h.icon}" alt="" style="width:18px;height:18px;">` : ""}
-                    <span>${h.name}</span>
-                </button>
-            `).join("");
-        }
+            btnStart.addEventListener('click', () => {
+                if (isRunning) return;
+                isRunning = true;
+                timerInterval = setInterval(tick, 1000);
+                btnStart.style.display = 'none';
+                btnPause.style.display = 'inline-block';
+            });
 
-        function pickEnemy(slug) {
-            if (pickedEnemies.length >= 5 || pickedEnemies.some(x => x.slug === slug)) return;
-            const hero = ALL_HEROES.find(x => x.slug === slug);
-            if (hero) {
-                pickedEnemies.push(hero);
-                renderSlots();
-                renderPool();
+            btnPause.addEventListener('click', () => {
+                isRunning = false;
+                clearInterval(timerInterval);
+                btnStart.style.display = 'inline-block';
+                btnPause.style.display = 'none';
+            });
+
+            btnReset.addEventListener('click', () => {
+                isRunning = false;
+                clearInterval(timerInterval);
+                currentSeconds = 0;
+                display.textContent = '00:00';
+                manualInput.value = '00:00';
+                btnStart.style.display = 'inline-block';
+                btnPause.style.display = 'none';
+                updateEvents(0);
+            });
+
+            manualInput.addEventListener('change', (e) => {
+                const val = e.target.value;
+                const parts = val.split(':');
+                if (parts.length === 2) {
+                    const m = parseInt(parts[0]) || 0;
+                    const s = parseInt(parts[1]) || 0;
+                    currentSeconds = m * 60 + s;
+                    display.textContent = formatTime(currentSeconds);
+                    updateEvents(currentSeconds);
+                }
+            });
+
+            // ==========================================
+            // БЛОК 2: РОШАН
+            // ==========================================
+            const btnRoshan = document.getElementById('btn-roshan');
+            const rosBox = document.getElementById('roshan-result-box');
+            const rosInput = document.getElementById('roshan-kill-time');
+            const rosNum = document.getElementById('roshan-number');
+
+            function parseTime(str) {
+                const parts = str.split(':');
+                if (parts.length === 2) {
+                    return (parseInt(parts[0]) || 0) * 60 + (parseInt(parts[1]) || 0);
+                }
+                return 0;
             }
-        }
 
-        function removeEnemy(idx) {
-            pickedEnemies.splice(idx, 1);
-            renderSlots();
-            renderPool();
-        }
-
-        function analyzeDraft() {
-            const hBox = document.getElementById("counter-heroes-list");
-            const iBox = document.getElementById("counter-items-list");
-            if (!pickedEnemies.length) {
-                hBox.innerHTML = '<div style="color:var(--text-muted);font-size:13px;">Выберите хотя бы одного вражеского героя выше.</div>';
-                iBox.innerHTML = '<div style="color:var(--text-muted);font-size:13px;">Список ключевых слотов появится автоматически.</div>';
-                return;
+            function formatRosTime(secs) {
+                const m = Math.floor(secs / 60);
+                const s = secs % 60;
+                return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
             }
 
-            const heroScores = {};
-            const itemRecs = [];
+            btnRoshan.addEventListener('click', () => {
+                const killSecs = parseTime(rosInput.value);
+                if (killSecs <= 0) return;
 
-            pickedEnemies.forEach(enemy => {
-                RULES.forEach(rule => {
-                    if (rule.enemies.includes(enemy.slug)) {
-                        itemRecs.push({ item: rule.item, target: enemy.name, why: rule.why });
-                        rule.heroes.forEach(counterName => {
-                            if (!heroScores[counterName]) heroScores[counterName] = { score: 0, targets: [] };
-                            heroScores[counterName].score += 1;
-                            if (!heroScores[counterName].targets.includes(enemy.name)) {
-                                heroScores[counterName].targets.push(enemy.name);
-                            }
-                        });
-                    }
+                const aegisSecs = killSecs + 5 * 60;
+                const minRespawn = killSecs + 8 * 60;
+                const maxRespawn = killSecs + 11 * 60;
+                const num = parseInt(rosNum.value);
+
+                document.getElementById('ros-aegis').textContent = formatRosTime(aegisSecs);
+                document.getElementById('ros-min').textContent = formatRosTime(minRespawn);
+                document.getElementById('ros-max').textContent = formatRosTime(maxRespawn);
+
+                // Дроп
+                let loot = '';
+                if (num === 1) loot = 'Aghanim\'s Blessing (1 шт.)';
+                else if (num === 2) loot = 'Aghanim\'s Blessing (1 шт.) + Refresher Shard';
+                else loot = 'Aghanim\'s Blessing + Refresher Shard + Сыр (Cheese)';
+
+                document.getElementById('ros-loot').textContent = loot;
+
+                rosBox.style.display = 'block';
+            });
+
+            // ==========================================
+            // БЛОК 3: ТАБЛИЦА СТАКОВ
+            // ==========================================
+            const stackData = [
+                { camp: 'Малый лагерь (Easy)', side: 'radiant', time: ':53', advice: 'Ударьте на 53-й секунде' },
+                { camp: 'Средний лагерь (Medium)', side: 'radiant', time: ':53', advice: 'Ударьте на 53-й секунде' },
+                { camp: 'Большой лагерь (Hard)', side: 'radiant', time: ':53', advice: 'Ударьте на 53-й секунде' },
+                { camp: 'Древние (Ancient)', side: 'radiant', time: ':53', advice: 'Ударьте на 53-й секунде' },
+                { camp: 'Малый лагерь (Easy)', side: 'dire', time: ':55', advice: 'Ударьте на 55-й секунде' },
+                { camp: 'Средний лагерь (Medium)', side: 'dire', time: ':55', advice: 'Ударьте на 55-й секунде' },
+                { camp: 'Большой лагерь (Hard)', side: 'dire', time: ':55', advice: 'Ударьте на 55-й секунде' },
+                { camp: 'Древние (Ancient)', side: 'dire', time: ':55', advice: 'Ударьте на 55-й секунде' }
+            ];
+
+            function renderStackTable(filter = 'all') {
+                const tbody = document.getElementById('stack-tbody');
+                tbody.innerHTML = '';
+
+                stackData.forEach(item => {
+                    if (filter !== 'all' && item.side !== filter) return;
+
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td style="font-weight: 600;">${item.camp}</td>
+                        <td>${item.side === 'radiant' ? 'Свет' : 'Тьма'}</td>
+                        <td><span class="time-badge">${item.time}</span></td>
+                        <td style="font-size: 12px; color: var(--text-muted);">${item.advice}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            document.querySelectorAll('.filter-btn[data-side]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.filter-btn[data-side]').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    renderStackTable(btn.dataset.side);
                 });
             });
 
-            const sortedHeroes = Object.entries(heroScores)
-                .sort((a, b) => b[1].score - a[1].score)
-                .slice(0, 6);
-
-            hBox.innerHTML = sortedHeroes.length ? sortedHeroes.map(([name, info]) =>
-                '<div class="rec-card">' +
-                    '<div class="rec-head"><b>' + name + '</b><span class="score-pill">Контрит: ' + info.targets.length + ' пик(а)</span></div>' +
-                    '<div style="font-size:12px;color:var(--text-muted);">Эффективен против: <b>' + info.targets.join(", ") + '</b></div>' +
-                '</div>'
-            ).join("") : '<div style="color:var(--text-muted);font-size:13px;">Добавьте ещё 1–2 героя врага для точного расчёта контрпиков.</div>';
-
-            const mergedItems = {};
-            itemRecs.forEach(r => {
-                if (!mergedItems[r.item]) mergedItems[r.item] = { targets: [], why: r.why };
-                if (!mergedItems[r.item].targets.includes(r.target)) mergedItems[r.item].targets.push(r.target);
-            });
-
-            const itemsArr = Object.entries(mergedItems);
-            iBox.innerHTML = itemsArr.length ? itemsArr.map(([item, info]) =>
-                '<div class="rec-card">' +
-                    '<div class="rec-head"><b>' + item + '</b><span class="item-pill">Против: ' + info.targets.join(", ") + '</span></div>' +
-                    '<div style="font-size:12px;color:var(--text-muted);">' + info.why + '</div>' +
-                '</div>'
-            ).join("") : '<div style="color:var(--text-muted);font-size:13px;">Универсальный билд: Black King Bar + Force Staff / Glimmer Cape для саппортов.</div>';
-        }
-
-        window.onload = function() {
-            document.getElementById("btn-clear-draft").onclick = () => { pickedEnemies = []; renderSlots(); renderPool(); };
-            document.getElementById("btn-copy-draft").onclick = () => {
-                const items = Array.from(document.querySelectorAll("#counter-items-list b")).map(el => el.textContent);
-                if (items.length) navigator.clipboard.writeText("Против их пика обязательно берём: " + items.join(", "));
-            };
-            loadAllHeroes();
+            // ==========================================
+            // ИНИЦИАЛИЗАЦИЯ
+            // ==========================================
+            updateEvents(0);
+            renderStackTable();
         };
     </script>
+    
     <script src="nav.js"></script>
 </body>
 </html>
