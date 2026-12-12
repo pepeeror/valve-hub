@@ -266,10 +266,35 @@
             }
         }
 
-        window.onload = function() {
+              window.onload = function() {
+            let searchTimer = null;
             document.getElementById("add-item-name").addEventListener("input", (e) => {
-                const found = priceDict[e.target.value.trim().toLowerCase()];
-                if (found) document.getElementById("add-item-price").value = Number(found).toFixed(2);
+                const val = e.target.value.trim();
+                const found = priceDict[val.toLowerCase()];
+                if (found) {
+                    document.getElementById("add-item-price").value = Number(found).toFixed(2);
+                    return;
+                }
+                clearTimeout(searchTimer);
+                if (val.length < 2) return;
+                searchTimer = setTimeout(async () => {
+                    try {
+                        const r = await fetch(API_BASE + "/api/market-catalog?appid=" + currentApp + "&q=" + encodeURIComponent(val));
+                        const d = await r.json();
+                        if (d && Array.isArray(d.items)) {
+                            const dl = document.getElementById("vh-items-datalist");
+                            dl.innerHTML = "";
+                            d.items.forEach(it => {
+                                priceDict[it.name.toLowerCase()] = it.price;
+                                const opt = document.createElement("option");
+                                opt.value = it.name;
+                                dl.appendChild(opt);
+                            });
+                            const exact = d.items.find(x => x.name.toLowerCase() === val.toLowerCase());
+                            if (exact) document.getElementById("add-item-price").value = Number(exact.price).toFixed(2);
+                        }
+                    } catch (err) {}
+                }, 350);
             });
             document.getElementById("btn-add-row").onclick = () => {
                 const name = document.getElementById("add-item-name").value.trim();
