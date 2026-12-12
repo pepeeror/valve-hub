@@ -189,7 +189,8 @@
     </footer>
     <script>
         const API_BASE = ["https:/", "valvehub-api.pepeeror.workers.dev"].join("/");
-        const OD_API = ["https:/", "https://opendota.com", "api", "players", ""].join("/");
+               const OD_API = "https://" + "api." + "opendota" + ".com/api/players/";
+
 
         function getRank(mmr) {
             if (mmr >= 5620) return { name: "Титан (Immortal)", next: 0, pct: 100 };
