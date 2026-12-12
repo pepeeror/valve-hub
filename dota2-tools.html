@@ -370,7 +370,7 @@
             const q = document.getElementById("steam-q").value.trim();
             const out = document.getElementById("scan-out");
             if (!q) return;
-            out.innerHTML = '<div class="player-card">⏳ Загружаем профиль Steam и матчи Dota 2...</div>';
+            out.innerHTML = '<div class="player-card">⏳ Загружаем профиль Steam и пересчитываем ММР/винрейт...</div>';
             try {
                 const res = await fetch(API_BASE + "/api/steam-player?id=" + encodeURIComponent(q));
                 const d = await res.json();
@@ -378,27 +378,37 @@
 
                 let extra = "";
                 try {
+                    const odBase = "https://opendota.com" + d.account_id;
                     const [pR, wlR, mR] = await Promise.all([
-                        fetch("https://opendota.com" + d.account_id),
-                        fetch("https://opendota.com" + d.account_id + "/wl"),
-                        fetch("https://opendota.com" + d.account_id + "/recentMatches")
+                        fetch(odBase),
+                        fetch(odBase + "/wl"),
+                        fetch(odBase + "/recentMatches")
                     ]);
                     const p = await pR.json(), wl = await wlR.json(), ms = await mR.json();
                     const total = (wl.win || 0) + (wl.lose || 0);
                     const wr = total > 0 ? ((wl.win / total) * 100).toFixed(1) : 0;
+                    const approxMMR = tierToApproxMMR(p.rank_tier);
+
+                    if (approxMMR !== null) {
+                        document.getElementById("mmr-cur").value = approxMMR;
+                        document.getElementById("mmr-trg").value = approxMMR + 500;
+                    }
                     if (total > 0) {
                         document.getElementById("wr-all").value = total;
                         document.getElementById("wr-now").value = wr;
+                        document.getElementById("wr-goal").value = Math.min(99, Math.ceil(parseFloat(wr) + 1));
                         document.getElementById("mmr-wr").value = wr;
-                        updateWR("pct"); updateMMR();
+                        updateWR("pct");
                     }
+                    updateMMR();
+
                     const pills = Array.isArray(ms) ? ms.slice(0, 5).map(m => {
                         const rad = m.player_slot < 128;
                         const won = (rad && m.radiant_win) || (!rad && !m.radiant_win);
                         return '<span class="m-pill ' + (won ? "win" : "loss") + '">' + (won ? "W" : "L") + " " + m.kills + "/" + m.deaths + "/" + m.assists + "</span>";
                     }).join("") : "";
                     extra = '<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
-                        '<div>🏅 Медаль: <b style="color:var(--gold);">' + rankTierLabel(p.rank_tier) + '</b> • Винрейт: <b style="color:var(--green);">' + wr + '%</b> (' + (wl.win || 0) + 'W / ' + (wl.lose || 0) + 'L)</div>' +
+                        '<div>🏅 Медаль: <b style="color:var(--gold);">' + rankTierLabel(p.rank_tier) + '</b>' + (approxMMR ? ' (~' + approxMMR + ' MMR)' : '') + ' • Винрейт: <b style="color:var(--green);">' + wr + '%</b> (' + (wl.win || 0) + 'W / ' + (wl.lose || 0) + 'L)</div>' +
                         '<div class="match-pills">' + (pills || '<span style="font-size:12px;color:var(--text-muted);">Матчи скрыты</span>') + '</div></div>';
                 } catch (e) {}
 
@@ -411,29 +421,6 @@
                 out.innerHTML = '<div class="player-card">⚠️ Ошибка связи с сервером</div>';
             }
         }
-
-        window.onload = function() {
-            ["mmr-cur","mmr-trg","mmr-wr"].forEach(id => document.getElementById(id).oninput = updateMMR);
-            document.getElementById("mmr-step").onchange = updateMMR;
-            document.getElementById("wr-all").oninput = () => updateWR("pct");
-            document.getElementById("wr-goal").oninput = () => updateWR("pct");
-            document.getElementById("wr-now").oninput = () => updateWR("pct");
-            document.getElementById("wr-win").oninput = () => updateWR("win");
-            ["c-runes","c-deny","c-opt","c-cast","c-range"].forEach(id => document.getElementById(id).onchange = buildCfg);
-            document.getElementById("c-minimap").oninput = buildCfg;
-            document.getElementById("btn-cp-cfg").onclick = () => navigator.clipboard.writeText(buildCfg());
-            document.getElementById("btn-dl-cfg").onclick = () => {
-                const a = document.createElement("a");
-                a.href = URL.createObjectURL(new Blob([buildCfg()], { type: "text/plain" }));
-                a.download = "autoexec.cfg";
-                a.click();
-            };
-            document.getElementById("btn-scan").onclick = runScan;
-            document.getElementById("steam-q").onkeydown = (e) => { if (e.key === "Enter") runScan(); };
-            updateMMR();
-            updateWR("pct");
-            buildCfg();
-        };
     </script>
     <script src="nav.js"></script>
 </body>
