@@ -109,9 +109,9 @@
             <p style="color: var(--text-muted);">eDPI, cm/360° и конвертер между играми.</p>
         </div>
 
-        <!-- БЛОК 1: Основной калькулятор -->
+        <!-- Основной калькулятор -->
         <section class="calculator-section">
-            <h2 class="calc-title">🖱️ Блок 1: Параметры мыши и eDPI</h2>
+            <h2 class="calc-title">🖱️ Параметры мыши и eDPI</h2>
             
             <div class="form-row">
                 <div class="form-group">
@@ -165,9 +165,9 @@
             </div>
         </section>
 
-        <!-- БЛОК 2: Конвертер -->
+        <!-- Конвертер -->
         <section class="calculator-section">
-            <h2 class="calc-title">🔄 Блок 2: Конвертер чувствительности</h2>
+            <h2 class="calc-title">🔄 Конвертер чувствительности</h2>
             
             <div class="form-row">
                 <div class="form-group">
@@ -207,9 +207,9 @@
             <button id="btn-copy-sens" class="btn" style="margin-top: 10px;">📋 Скопировать команду sensitivity</button>
         </section>
 
-        <!-- БЛОК 3: Таблица про-игроков -->
+        <!-- Таблица про-игроков -->
         <section class="calculator-section">
-            <h2 class="calc-title">🏆 Блок 3: Настройки про-игроков CS2</h2>
+            <h2 class="calc-title">🏆 Настройки про-игроков CS2</h2>
             <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 15px;">Нажмите «Применить», чтобы подставить настройки в калькулятор выше.</p>
             
             <table class="pro-table">
@@ -326,7 +326,7 @@
             WIN_SELECT.addEventListener('change', calcSens);
 
 
-            // --- Блок 2: Конвертер ---
+            // --- Конвертер ---
             const CONV_SOURCE = document.getElementById('conv-source');
             const CONV_SENS = document.getElementById('conv-sens');
             
@@ -380,7 +380,7 @@
             });
 
 
-            // --- Блок 3: Таблица про ---
+            // --- Таблица про ---
             const pros = [
                 { name: 'donk', dpi: 800, sens: 1.25, zoom: 1.0 },
                 { name: 'm0NESY', dpi: 400, sens: 2.30, zoom: 1.0 },

@@ -62,9 +62,9 @@
             <p style="color: var(--text-muted);">6 инструментов для трейдеров, MvM-игроков и скупщиков.</p>
         </div>
 
-        <!-- БЛОК 1: Пополнение Steam -->
+        <!-- Пополнение Steam -->
         <section class="calculator-section">
-            <h2 class="calc-title">📈 Блок 1: Пополнение Steam в «+» через ключи</h2>
+            <h2 class="calc-title">📈 Пополнение Steam в «+» через ключи</h2>
             
             <div class="form-row">
                 <div class="form-group">
@@ -117,9 +117,9 @@
             </div>
         </section>
 
-        <!-- БЛОК 2: Killstreak Fabricator -->
+        <!-- Killstreak Fabricator -->
         <section class="calculator-section">
-            <h2 class="calc-title">🔧 Блок 2: Профит крафта Killstreak-наборов</h2>
+            <h2 class="calc-title">🔧 Профит крафта Killstreak-наборов</h2>
             
             <div class="form-row">
                 <div class="form-group">
@@ -164,9 +164,9 @@
             </div>
         </section>
 
-        <!-- БЛОК 3: Сканер арбитража (PRO) -->
+        <!-- Сканер арбитража (PRO) -->
         <section class="calculator-section">
-            <h2 class="calc-title">🔍 Блок 3: Сканер арбитража (Backpack.tf ↔ Steam)</h2>
+            <h2 class="calc-title">🔍 Сканер арбитража (Backpack.tf ↔ Steam)</h2>
             
             <div class="table-container" id="arb-table-container">
                 <table class="pro-table">
@@ -194,9 +194,9 @@
             </div>
         </section>
 
-        <!-- БЛОК 4: Unboxing ROI (PRO) -->
+        <!-- Unboxing ROI (PRO) -->
         <section class="calculator-section">
-            <h2 class="calc-title">🎁 Блок 4: Симулятор окупаемости открытия ящиков</h2>
+            <h2 class="calc-title">🎁 Симулятор окупаемости открытия ящиков</h2>
             <div class="form-row">
                 <div class="form-group">
                     <label>Количество открытий</label>
@@ -247,9 +247,9 @@
             </div>
         </section>
 
-        <!-- БЛОК 5: MvM Tour Profit (PRO) -->
+        <!-- MvM Tour Profit (PRO) -->
         <section class="calculator-section">
-            <h2 class="calc-title">🤖 Блок 5: Окупаемость туров MvM (Two Cities)</h2>
+            <h2 class="calc-title">🤖 Окупаемость туров MvM (Two Cities)</h2>
             <div class="form-row">
                 <div class="form-group">
                     <label>Количество туров</label>
@@ -290,9 +290,9 @@
             </div>
         </section>
 
-        <!-- БЛОК 6: Strange Parts & Paint Pricer (PRO) -->
+        <!-- Strange Parts & Paint Pricer (PRO) -->
         <section class="calculator-section">
-            <h2 class="calc-title">🎨 Блок 6: Оценщик наценки за краски и счётчики</h2>
+            <h2 class="calc-title">🎨 Оценщик наценки за краски и счётчики</h2>
             <div class="form-row">
                 <div class="form-group">
                     <label>Базовая цена чистого предмета (Ref)</label>
@@ -417,7 +417,7 @@
         });
 
         // ==========================================
-        // БЛОК 1: ТАБЛИЦА TF2
+        // ТАБЛИЦА TF2
         // ==========================================
         function renderTF2Table() {
             const tbody = document.getElementById('tf2-tbody');
@@ -461,7 +461,7 @@
         document.getElementById('tf2-platform').addEventListener('change', renderTF2Table);
 
         // ==========================================
-        // БЛОК 2: KILLSTREAK
+        // KILLSTREAK
         // ==========================================
         function calcKS() {
             const parts = parseFloat(document.getElementById('ks-parts').value) || 0;
@@ -494,7 +494,7 @@
         });
 
         // ==========================================
-        // БЛОК 3: АРБИТРАЖ
+        // АРБИТРАЖ
         // ==========================================
         function renderArbTable() {
             const tbody = document.getElementById('arb-tbody');
@@ -537,7 +537,7 @@
         });
 
         // ==========================================
-        // БЛОК 4: UNBOXING ROI
+        // UNBOXING ROI
         // ==========================================
         function calcUnbox() {
             const count = parseInt(document.getElementById('ub-count').value) || 20;
@@ -580,7 +580,7 @@
         });
 
         // ==========================================
-        // БЛОК 5: MvM ROI
+        // MvM ROI
         // ==========================================
         function calcMvM() {
             const tours = parseInt(document.getElementById('mvm-tours').value) || 10;
@@ -619,7 +619,7 @@
         });
 
         // ==========================================
-        // БЛОК 6: PRICER
+        // PRICER
         // ==========================================
         function calcPricer() {
             const base = parseFloat(document.getElementById('pr-base').value) || 0;

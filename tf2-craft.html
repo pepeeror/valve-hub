@@ -112,9 +112,9 @@
             <p style="color: var(--text-muted);">Переплавка оружия в металл, расчет выгоды шапок и шпаргалка рецептов.</p>
         </div>
 
-        <!-- БЛОК 1: Переплавка оружия -->
+        <!-- Переплавка оружия -->
         <section class="calculator-section">
-            <h2 class="calc-title">🔄 Блок 1: Переплавка оружия в металл</h2>
+            <h2 class="calc-title">🔄 Переплавка оружия в металл</h2>
             
             <div class="form-row">
                 <div class="form-group">
@@ -149,9 +149,9 @@
             </div>
         </section>
 
-        <!-- БЛОК 2: Выгодно ли крафтить шапки? -->
+        <!-- Выгодно ли крафтить шапки? -->
         <section class="calculator-section">
-            <h2 class="calc-title">🧢 Блок 2: Выгодно ли крафтить шапки?</h2>
+            <h2 class="calc-title">🧢 Выгодно ли крафтить шапки?</h2>
             
             <div class="form-row">
                 <div class="form-group">
@@ -202,9 +202,9 @@
             </div>
         </section>
 
-        <!-- БЛОК 3: Планировщик и чек-лист -->
+        <!-- Планировщик и чек-лист -->
         <section class="calculator-section">
-            <h2 class="calc-title">📖 Блок 3: Планировщик крафта и чек-лист</h2>
+            <h2 class="calc-title">📖 Планировщик крафта и чек-лист</h2>
             
             <h3 style="font-size: 18px; margin-bottom: 15px; color: var(--accent);">🔄 Обратный калькулятор «Что мне нужно?»</h3>
             
@@ -262,7 +262,7 @@
                     <span id="planner-cost-usd" style="font-weight: 700; color: var(--green);">0.00 $</span>
                 </div>
                 <div class="result-row" style="border-bottom: none;" id="planner-match-row">
-                    <span>Сверка с Блоком 1:</span>
+                    <span>Сверка с рюкзаком:</span>
                     <span id="planner-match" style="font-weight: 700;">—</span>
                 </div>
             </div>
@@ -339,7 +339,7 @@
 
     <script>
         // ==========================================
-        // БЛОК 1: ПЕРЕПЛАВКА ОРУЖИЯ
+        // ПЕРЕПЛАВКА ОРУЖИЯ
         // ==========================================
         function calcWeapons() {
             const weapons = parseInt(document.getElementById('weapons-count').value) || 0;
@@ -367,7 +367,7 @@
         document.getElementById('btn-calc-weapons').addEventListener('click', calcWeapons);
 
         // ==========================================
-        // БЛОК 2: ВЫГОДНО ЛИ КРАФТИТЬ?
+        // ВЫГОДНО ЛИ КРАФТИТЬ?
         // ==========================================
         function calcCraft() {
             const recipe = document.getElementById('craft-recipe').value;
@@ -410,7 +410,7 @@
         document.getElementById('craft-attempts').addEventListener('input', calcCraft);
 
         // ==========================================
-        // БЛОК 3: ПЛАНИРОВЩИК И РЕЦЕПТЫ
+        // ПЛАНИРОВЩИК И РЕЦЕПТЫ
         // ==========================================
         const recipes = [
             { name: 'Металлолом (Scrap)', cat: 'metal', ingredients: '2 оружия одного класса', refCost: 1/9, result: '1 Scrap' },
@@ -502,7 +502,7 @@
             document.getElementById('planner-weapons').textContent = Math.round(neededWeapons);
             document.getElementById('planner-cost-usd').textContent = costUsd.toFixed(3) + ' $';
 
-            // Сверка с Блоком 1
+            // Сверка с рюкзаком
             const currentWeapons = parseInt(document.getElementById('weapons-count').value) || 0;
             const matchEl = document.getElementById('planner-match');
             
