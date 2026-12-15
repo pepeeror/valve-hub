@@ -136,6 +136,14 @@ async function loadPrices(env) {
   return null;
 }
 
+// Проверяет секрет ноутбука: либо отдельный LAPTOP_SECRET, либо ADMIN_SECRET.
+function validSecret(env, s) {
+  if (!s) return false;
+  if (env.LAPTOP_SECRET && s === env.LAPTOP_SECRET) return true;
+  if (env.ADMIN_SECRET && s === env.ADMIN_SECRET) return true;
+  return false;
+}
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: CORS_HEADERS });
 }
@@ -572,7 +580,7 @@ export default {
     if (path === "/api/pull-jobs" && request.method === "POST") {
       try {
         const body = await request.json();
-        if (!env.LAPTOP_SECRET || body.secret !== env.LAPTOP_SECRET) {
+        if (!validSecret(env, body.secret)) {
           return jsonResponse({ ok: false, error: "Нет доступа" }, 403);
         }
         const queue = await readQueue(env);
@@ -588,7 +596,7 @@ export default {
     if (path === "/api/submit-result" && request.method === "POST") {
       try {
         const body = await request.json();
-        if (!env.LAPTOP_SECRET || body.secret !== env.LAPTOP_SECRET) {
+        if (!validSecret(env, body.secret)) {
           return jsonResponse({ ok: false, error: "Нет доступа" }, 403);
         }
         const jobId = (body.jobId || "").trim();
@@ -607,7 +615,7 @@ export default {
     if (path === "/api/refresh-prices" && request.method === "POST") {
       try {
         const body = await request.json();
-        if (!env.LAPTOP_SECRET || body.secret !== env.LAPTOP_SECRET) {
+        if (!validSecret(env, body.secret)) {
           return jsonResponse({ ok: false, error: "Нет доступа" }, 403);
         }
         const prices = body.prices || {};
