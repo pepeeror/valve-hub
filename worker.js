@@ -34,6 +34,91 @@ const DEFAULT_ARCANAS = [
   { id: 20, hero: "Faceless Void", name: "Claszian Apostasy", market_usd: 42.5, steam_usd: 55.0, tag: "ТОП СПРОС" }
 ];
 
+// Считает чистый баланс Steam (-13%) и % плюса к депозиту для любого предмета.
+function enrichItem(item) {
+  const netSteam = +(item.steam_usd * 0.87).toFixed(2);
+  const bonusPct = +(((netSteam - item.market_usd) / item.market_usd) * 100).toFixed(1);
+  return { ...item, net_steam_usd: netSteam, bonus_pct: bonusPct };
+}
+
+// Расширенный каталог ходовых предметов.
+// ВАЖНО: цены ориентировочные и обновляются вручную (в PRO — живые). game: "dota" | "cs2" | "tf2".
+const CATALOG = [
+  // ---- Dota 2: арканы (база) ----
+  ...DEFAULT_ARCANAS.map(a => ({ game: "dota", hero: a.hero, name: a.name, market_usd: a.market_usd, steam_usd: a.steam_usd, tag: a.tag })),
+  // ---- Dota 2: ходовые имморталы / экзальтеды ----
+  { game: "dota", hero: "Pudge", name: "Dragonclaw Hook", market_usd: 340, steam_usd: 470, tag: "ИММОРТАЛ" },
+  { game: "dota", hero: "Faceless Void", name: "Timebreaker", market_usd: 42, steam_usd: 57, tag: "ИММОРТАЛ" },
+  { game: "dota", hero: "Faceless Void", name: "Mace of Aeons", market_usd: 24, steam_usd: 33, tag: "ИММОРТАЛ" },
+  { game: "dota", hero: "Phantom Assassin", name: "Exalted Manifold Paradox", market_usd: 30, steam_usd: 40, tag: "EXALTED" },
+  { game: "dota", hero: "Pudge", name: "Exalted Feast of Abscession", market_usd: 28, steam_usd: 38, tag: "EXALTED" },
+  { game: "dota", hero: "Juggernaut", name: "Exalted Bladeform Legacy", market_usd: 27, steam_usd: 37, tag: "EXALTED" },
+  { game: "dota", hero: "Necrophos", name: "Apostle of Decay", market_usd: 6.5, steam_usd: 9.0, tag: "ИММОРТАЛ" },
+  { game: "dota", hero: "Necrophos", name: "Sullen Harvest", market_usd: 11, steam_usd: 15, tag: "ИММОРТАЛ" },
+  { game: "dota", hero: "Any", name: "Genuine Scythe of Vyse", market_usd: 30, steam_usd: 40, tag: "РЕДКОСТЬ" },
+  { game: "dota", hero: "Any", name: "Ice Baby Roshan", market_usd: 8, steam_usd: 11, tag: "КУРЬЕР" },
+
+  // ---- CS2: ходовые скины (популярные, ликвидные) ----
+  { game: "cs2", name: "AK-47 | Redline (Field-Tested)", market_usd: 13, steam_usd: 18, tag: "ЛИКВИД" },
+  { game: "cs2", name: "AK-47 | Redline (Minimal Wear)", market_usd: 25, steam_usd: 34, tag: "ЛИКВИД" },
+  { game: "cs2", name: "AK-47 | Asiimov (Field-Tested)", market_usd: 60, steam_usd: 80, tag: "ЛИКВИД" },
+  { game: "cs2", name: "AK-47 | Asiimov (Battle-Scarred)", market_usd: 35, steam_usd: 47, tag: "ЛИКВИД" },
+  { game: "cs2", name: "AK-47 | Vulcan (Field-Tested)", market_usd: 120, steam_usd: 160, tag: "ПРЕМИУМ" },
+  { game: "cs2", name: "AK-47 | Bloodsport (Field-Tested)", market_usd: 45, steam_usd: 60, tag: "ПОПУЛЯРНОЕ" },
+  { game: "cs2", name: "AK-47 | Fire Serpent (Field-Tested)", market_usd: 600, steam_usd: 800, tag: "РЕДКОСТЬ" },
+  { game: "cs2", name: "AK-47 | Slate (Field-Tested)", market_usd: 8, steam_usd: 11, tag: "БЮДЖЕТ" },
+  { game: "cs2", name: "AK-47 | Frontside Misty (Field-Tested)", market_usd: 15, steam_usd: 20, tag: "БЮДЖЕТ" },
+  { game: "cs2", name: "M4A4 | Asiimov (Field-Tested)", market_usd: 55, steam_usd: 75, tag: "ЛИКВИД" },
+  { game: "cs2", name: "M4A4 | Howl (Field-Tested)", market_usd: 3200, steam_usd: 4200, tag: "ТОП РЕДКОСТЬ" },
+  { game: "cs2", name: "M4A1-S | Cyrex (Field-Tested)", market_usd: 12, steam_usd: 16, tag: "БЮДЖЕТ" },
+  { game: "cs2", name: "M4A1-S | Cyrex (Factory New)", market_usd: 25, steam_usd: 34, tag: "ЛИКВИД" },
+  { game: "cs2", name: "M4A1-S | Printstream (Field-Tested)", market_usd: 60, steam_usd: 80, tag: "ЛИКВИД" },
+  { game: "cs2", name: "M4A1-S | Hyper Beast (Field-Tested)", market_usd: 20, steam_usd: 27, tag: "ПОПУЛЯРНОЕ" },
+  { game: "cs2", name: "M4A1-S | Night Terror (Factory New)", market_usd: 15, steam_usd: 20, tag: "БЮДЖЕТ" },
+  { game: "cs2", name: "AWP | Asiimov (Field-Tested)", market_usd: 73, steam_usd: 98, tag: "ЛИКВИД" },
+  { game: "cs2", name: "AWP | Asiimov (Battle-Scarred)", market_usd: 45, steam_usd: 60, tag: "ЛИКВИД" },
+  { game: "cs2", name: "AWP | Redline (Field-Tested)", market_usd: 12, steam_usd: 16, tag: "БЮДЖЕТ" },
+  { game: "cs2", name: "AWP | Redline (Minimal Wear)", market_usd: 25, steam_usd: 34, tag: "ЛИКВИД" },
+  { game: "cs2", name: "AWP | Neo-Noir (Field-Tested)", market_usd: 30, steam_usd: 40, tag: "ПОПУЛЯРНОЕ" },
+  { game: "cs2", name: "AWP | Dragon Lore (Field-Tested)", market_usd: 4200, steam_usd: 5600, tag: "ТОП РЕДКОСТЬ" },
+  { game: "cs2", name: "AWP | Atheris (Minimal Wear)", market_usd: 7, steam_usd: 10, tag: "БЮДЖЕТ" },
+  { game: "cs2", name: "USP-S | Kill Confirmed (Field-Tested)", market_usd: 22, steam_usd: 30, tag: "ЛИКВИД" },
+  { game: "cs2", name: "USP-S | Kill Confirmed (Factory New)", market_usd: 70, steam_usd: 95, tag: "ЛИКВИД" },
+  { game: "cs2", name: "USP-S | Printstream (Field-Tested)", market_usd: 35, steam_usd: 48, tag: "ЛИКВИД" },
+  { game: "cs2", name: "Glock-18 | Fade (Factory New)", market_usd: 600, steam_usd: 800, tag: "ПРЕМИУМ" },
+  { game: "cs2", name: "Glock-18 | Water Elemental (Field-Tested)", market_usd: 2.5, steam_usd: 3.6, tag: "БЮДЖЕТ" },
+  { game: "cs2", name: "Desert Eagle | Blaze (Factory New)", market_usd: 500, steam_usd: 660, tag: "ПРЕМИУМ" },
+  { game: "cs2", name: "Desert Eagle | Printstream (Field-Tested)", market_usd: 50, steam_usd: 65, tag: "ЛИКВИД" },
+  { game: "cs2", name: "Desert Eagle | Code Red (Field-Tested)", market_usd: 4, steam_usd: 6, tag: "БЮДЖЕТ" },
+  { game: "cs2", name: "MP9 | Hydra (Minimal Wear)", market_usd: 3, steam_usd: 4.5, tag: "БЮДЖЕТ" },
+  { game: "cs2", name: "SSG 08 | Blood in the Water (Field-Tested)", market_usd: 15, steam_usd: 20, tag: "БЮДЖЕТ" },
+  // ---- CS2: ножи (популярные) ----
+  { game: "cs2", name: "Karambit | Doppler (Factory New)", market_usd: 800, steam_usd: 1050, tag: "НОЖ" },
+  { game: "cs2", name: "Karambit | Fade (Factory New)", market_usd: 900, steam_usd: 1200, tag: "НОЖ" },
+  { game: "cs2", name: "M9 Bayonet | Doppler (Factory New)", market_usd: 700, steam_usd: 900, tag: "НОЖ" },
+  { game: "cs2", name: "Butterfly Knife | Doppler (Factory New)", market_usd: 1200, steam_usd: 1600, tag: "НОЖ" },
+  { game: "cs2", name: "Bayonet | Doppler (Factory New)", market_usd: 350, steam_usd: 470, tag: "НОЖ" },
+  { game: "cs2", name: "Flip Knife | Doppler (Factory New)", market_usd: 300, steam_usd: 400, tag: "НОЖ" },
+
+  // ---- TF2: ключи, билеты, инструменты, ходовые предметы ----
+  { game: "tf2", name: "Mann Co. Supply Crate Key", market_usd: 1.85, steam_usd: 2.45, tag: "КЛЮЧ" },
+  { game: "tf2", name: "Tour of Duty Ticket", market_usd: 0.82, steam_usd: 1.05, tag: "БИЛЕТ" },
+  { game: "tf2", name: "Name Tag", market_usd: 0.5, steam_usd: 0.8, tag: "ИНСТРУМЕНТ" },
+  { game: "tf2", name: "Description Tag", market_usd: 0.4, steam_usd: 0.7, tag: "ИНСТРУМЕНТ" },
+  { game: "tf2", name: "Backpack Expander", market_usd: 0.6, steam_usd: 0.95, tag: "ИНСТРУМЕНТ" },
+  { game: "tf2", name: "Gift Wrap", market_usd: 1.2, steam_usd: 1.8, tag: "ИНСТРУМЕНТ" },
+  { game: "tf2", name: "Earbuds", market_usd: 18, steam_usd: 24, tag: "РЕДКОСТЬ" },
+  { game: "tf2", name: "Bill's Hat", market_usd: 9, steam_usd: 13, tag: "РЕДКОСТЬ" },
+  { game: "tf2", name: "Max's Severed Head", market_usd: 35, steam_usd: 45, tag: "РЕДКОСТЬ" },
+  { game: "tf2", name: "Australium Ambassador", market_usd: 25, steam_usd: 35, tag: "AUSTRALIUM" },
+  { game: "tf2", name: "Australium Scattergun", market_usd: 40, steam_usd: 55, tag: "AUSTRALIUM" },
+  { game: "tf2", name: "Australium Minigun", market_usd: 30, steam_usd: 42, tag: "AUSTRALIUM" },
+  { game: "tf2", name: "Taunt: The Schadenfreude", market_usd: 2.5, steam_usd: 3.8, tag: "ТАУНТ" },
+  { game: "tf2", name: "Taunt: Kazotsky Kick", market_usd: 5, steam_usd: 8, tag: "ТАУНТ" },
+  { game: "tf2", name: "Taunt: Conga", market_usd: 4, steam_usd: 6, tag: "ТАУНТ" },
+  { game: "tf2", name: "Professional Killstreak Scattergun Kit", market_usd: 15, steam_usd: 22, tag: "KIT" }
+];
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: CORS_HEADERS });
 }
@@ -93,6 +178,22 @@ export default {
         return { ...item, net_steam_usd: netSteam, bonus_pct: bonusPct };
       });
       return jsonResponse({ ok: true, count: enriched.length, items: enriched });
+    }
+
+    // 1.4. Расширенный каталог предметов (все игры) — /api/catalog?game=&q=
+    if (path === "/api/catalog") {
+      const game = (url.searchParams.get("game") || "").trim();
+      const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+      let list = CATALOG;
+      if (game) list = list.filter(c => c.game === game);
+      if (q.length >= 2) {
+        list = list.filter(c =>
+          String(c.name || "").toLowerCase().includes(q) ||
+          String(c.hero || "").toLowerCase().includes(q)
+        );
+      }
+      const items = list.slice(0, 100).map(enrichItem);
+      return jsonResponse({ ok: true, count: items.length, items });
     }
 
     // 1.5. Общая база цен и курсов валют (/api/prices)
@@ -161,30 +262,25 @@ export default {
         }
       } catch (e) { blocked = true; }
 
-      // Steam блокирует market-эндпоинты с IP Cloudflare, поэтому живой поиск
-      // часто недоступен. В этом случае ищем предмет в локальном каталоге (KV),
-      // который заполняется через админку и DEFAULT_ARCANAS.
-      if (env.VALVEHUB_DB) {
-        try {
-          const saved = await env.VALVEHUB_DB.get("dota_arcanas", { type: "json" });
-          const catalog = Array.isArray(saved) && saved.length ? saved : DEFAULT_ARCANAS;
-          const ql = q.toLowerCase();
-          const matches = catalog
-            .filter(a => String(a.name || "").toLowerCase().includes(ql) || String(a.hero || "").toLowerCase().includes(ql))
-            .slice(0, 6)
-            .map(a => {
-              const netSteam = +(a.steam_usd * 0.87).toFixed(2);
-              const bonusPct = +(((netSteam - a.market_usd) / a.market_usd) * 100).toFixed(1);
-              return { name: a.name, appid, listings: 0, steam_usd: a.steam_usd, market_usd: a.market_usd, net_steam_usd: netSteam, bonus_pct: bonusPct, live: false };
-            });
-          if (matches.length) return jsonResponse({ ok: true, items: matches, cached: true });
-        } catch (e) {}
+      // Steam блокирует market-эндпоинты с IP Cloudflare, поэтому живой поиск часто
+      // недоступен. Ищем предмет в расширенном локальном каталоге (все игры),
+      // отфильтрованном по игре текущего appid — чтобы пользователь всё равно получал результат.
+      {
+        const gameByApp = { "570": "dota", "730": "cs2", "440": "tf2" };
+        const game = gameByApp[appid] || null;
+        const ql = q.toLowerCase();
+        const matches = CATALOG
+          .filter(c => (!game || c.game === game) &&
+            (String(c.name || "").toLowerCase().includes(ql) || String(c.hero || "").toLowerCase().includes(ql)))
+          .slice(0, 6)
+          .map(c => ({ ...enrichItem(c), appid, listings: 0, live: false }));
+        if (matches.length) return jsonResponse({ ok: true, items: matches, cached: true });
       }
 
       if (blocked) {
-        return jsonResponse({ ok: false, error: "Steam ограничивает живые запросы с серверов Cloudflare. Попробуйте позже или используйте витрину аркан." }, 503);
+        return jsonResponse({ ok: false, error: "Живые цены Steam доступны в PRO-подписке. Сейчас работает поиск по каталогу — введите название популярного предмета." }, 503);
       }
-      return jsonResponse({ ok: false, error: "Предмет не найден на Steam Market. Укажите точное английское название (например: Dragonclaw Hook, Manifold Paradox)." }, 404);
+      return jsonResponse({ ok: false, error: "Предмет не найден в каталоге. Укажите точное английское название (например: Dragonclaw Hook, Manifold Paradox)." }, 404);
     }
 
     // 3. Универсальный сканер профиля Steam через XML (?xml=1)
