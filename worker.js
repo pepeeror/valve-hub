@@ -119,6 +119,23 @@ const CATALOG = [
   { game: "tf2", name: "Professional Killstreak Scattergun Kit", market_usd: 15, steam_usd: 22, tag: "KIT" }
 ];
 
+// Читает очередь задач (pull-модель: ноутбук сам опрашивает воркер).
+async function readQueue(env) {
+  try {
+    const q = await env.VALVEHUB_DB.get("inventory_queue", { type: "json" });
+    return Array.isArray(q) ? q : [];
+  } catch (e) { return []; }
+}
+
+// Читает свежие цены, которые присылает ноутбук (если есть, то живые).
+async function loadPrices(env) {
+  try {
+    const saved = await env.VALVEHUB_DB.get("catalog_prices", { type: "json" });
+    if (saved && saved.prices) return saved.prices;
+  } catch (e) {}
+  return null;
+}
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: CORS_HEADERS });
 }
@@ -192,7 +209,19 @@ export default {
           String(c.hero || "").toLowerCase().includes(q)
         );
       }
-      const items = list.slice(0, 100).map(enrichItem);
+      // Если ноутбук прислал живые цены — подставляем их вместо статичных.
+      const live = await loadPrices(env);
+      let priced = list.slice(0, 100);
+      if (live) {
+        priced = priced.map(c => {
+          const p = live[c.name];
+          if (p && p > 0) {
+            return { ...c, steam_usd: p, market_usd: +(p * 0.72).toFixed(2) };
+          }
+          return c;
+        });
+      }
+      const items = priced.map(enrichItem);
       return jsonResponse({ ok: true, count: items.length, items });
     }
 
@@ -269,11 +298,18 @@ export default {
         const gameByApp = { "570": "dota", "730": "cs2", "440": "tf2" };
         const game = gameByApp[appid] || null;
         const ql = q.toLowerCase();
+        const live = await loadPrices(env);
         const matches = CATALOG
           .filter(c => (!game || c.game === game) &&
             (String(c.name || "").toLowerCase().includes(ql) || String(c.hero || "").toLowerCase().includes(ql)))
           .slice(0, 6)
-          .map(c => ({ ...enrichItem(c), appid, listings: 0, live: false }));
+          .map(c => {
+            let item = c;
+            if (live && live[c.name] && live[c.name] > 0) {
+              item = { ...c, steam_usd: live[c.name], market_usd: +(live[c.name] * 0.72).toFixed(2) };
+            }
+            return { ...enrichItem(item), appid, listings: 0, live: false };
+          });
         if (matches.length) return jsonResponse({ ok: true, items: matches, cached: true });
       }
 
@@ -485,6 +521,101 @@ export default {
         return jsonResponse({ ok: false, error: "Неизвестное действие" }, 400);
       } catch (e) {
         return jsonResponse({ ok: false, error: "Ошибка админ-запроса" }, 400);
+      }
+    }
+
+    // ============================================================
+    // Pull-модель: домашний ноутбук сам опрашивает воркер.
+    // Ноутбук имеет жилой IP (Steam его пускает), поэтому он:
+    //   1) обновляет цены каталога (/api/refresh-prices),
+    //   2) обрабатывает заявки на оценку инвентаря (/api/pull-jobs + /api/submit-result).
+    // Всё защищено секретом env.LAPTOP_SECRET.
+    // ============================================================
+
+    // Пользователь отправляет заявку на оценку инвентаря.
+    if (path === "/api/inventory-request" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const steamid = (body.steamid || "").trim();
+        const appid = (body.appid || "730").trim();
+        if (!/^\d{17}$/.test(steamid)) return jsonResponse({ ok: false, error: "Укажите SteamID64 (17 цифр). Профиль должен быть открытым." }, 400);
+        if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+        const jobId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        const queue = await readQueue(env);
+        queue.push({ jobId, steamid, appid, ts: Date.now() });
+        // Храним не более 50 задач, чтобы очередь не раздувалась.
+        await env.VALVEHUB_DB.put("inventory_queue", JSON.stringify(queue.slice(-50)));
+        return jsonResponse({ ok: true, jobId });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Ошибка запроса" }, 400);
+      }
+    }
+
+    // Пользователь спрашивает: готово ли?
+    if (path === "/api/inventory-status") {
+      const jobId = (url.searchParams.get("id") || "").trim();
+      if (!jobId) return jsonResponse({ ok: false, error: "Нет id задачи" }, 400);
+      if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+      try {
+        const result = await env.VALVEHUB_DB.get(`result:${jobId}`, { type: "json" });
+        if (result) return jsonResponse({ ok: true, status: "done", data: result });
+        const queue = await readQueue(env);
+        const pending = queue.some(j => j.jobId === jobId);
+        if (pending) return jsonResponse({ ok: true, status: "pending" });
+        return jsonResponse({ ok: false, status: "expired", error: "Задача не найдена или истекла. Попробуйте ещё раз." });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Ошибка" }, 500);
+      }
+    }
+
+    // Ноутбук забирает свежие задачи.
+    if (path === "/api/pull-jobs" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        if (!env.LAPTOP_SECRET || body.secret !== env.LAPTOP_SECRET) {
+          return jsonResponse({ ok: false, error: "Нет доступа" }, 403);
+        }
+        const queue = await readQueue(env);
+        const now = Date.now();
+        const pending = queue.filter(j => now - j.ts < 3 * 60 * 1000).slice(0, 5);
+        return jsonResponse({ ok: true, jobs: pending });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Ошибка" }, 400);
+      }
+    }
+
+    // Ноутбук возвращает результат оценки инвентаря.
+    if (path === "/api/submit-result" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        if (!env.LAPTOP_SECRET || body.secret !== env.LAPTOP_SECRET) {
+          return jsonResponse({ ok: false, error: "Нет доступа" }, 403);
+        }
+        const jobId = (body.jobId || "").trim();
+        if (!jobId) return jsonResponse({ ok: false, error: "Нет jobId" }, 400);
+        if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+        await env.VALVEHUB_DB.put(`result:${jobId}`, JSON.stringify(body.result || {}), { expirationTtl: 900 });
+        const queue = await readQueue(env);
+        await env.VALVEHUB_DB.put("inventory_queue", JSON.stringify(queue.filter(j => j.jobId !== jobId)));
+        return jsonResponse({ ok: true });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Ошибка" }, 400);
+      }
+    }
+
+    // Ноутбук присылает свежие цены каталога (имя -> цена Steam в $).
+    if (path === "/api/refresh-prices" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        if (!env.LAPTOP_SECRET || body.secret !== env.LAPTOP_SECRET) {
+          return jsonResponse({ ok: false, error: "Нет доступа" }, 403);
+        }
+        const prices = body.prices || {};
+        if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+        await env.VALVEHUB_DB.put("catalog_prices", JSON.stringify({ ts: Date.now(), prices }));
+        return jsonResponse({ ok: true, count: Object.keys(prices).length });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Ошибка" }, 400);
       }
     }
 

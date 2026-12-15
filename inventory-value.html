@@ -77,6 +77,7 @@
                 </div>
             </div>
             <div id="inv-status"></div>
+            <div id="auto-inv"></div>
         </section>
 
         <!-- Живой поиск по всей базе Steam и таблица инвентаря -->
@@ -287,9 +288,74 @@
                     '<div style="flex:1;min-width:180px;"><b style="color:#fff;">' + esc(pData.name) + '</b>' +
                     '<div style="font-size:12px;color:var(--text-muted);">SteamID64: ' + esc(pData.steamid64) + ' • ' + (pData.vac_banned ? '🚫 VAC BAN' : '✅ VAC: Чисто') + ' • <a href="' + esc(profLink) + '" target="_blank" style="color:var(--accent);">Открыть инвентарь в Steam ↗</a></div></div>' +
                 '</div>';
+                // Запрашиваем оценку инвентаря у домашнего ноутбука.
+                requestInventory(pData.steamid64, currentApp);
             } catch (e) {
                 st.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ Ошибка связи с сервером API</div>';
             }
+        }
+
+        // Ставим задачу на оценку инвентаря (pull-модель: ноутбук сам её подберёт).
+        async function requestInventory(steamid, appid) {
+            const box = document.getElementById("auto-inv");
+            box.innerHTML = '<div class="owner-banner">💰 Запрашиваем оценку инвентаря... (ноутбук обработает через несколько секунд)</div>';
+            try {
+                const r = await fetch(API_BASE + "/api/inventory-request", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ steamid, appid })
+                });
+                const d = await r.json();
+                if (!d.ok || !d.jobId) {
+                    box.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ ' + esc(d.error || "Не удалось поставить задачу") + '</div>';
+                    return;
+                }
+                pollInventory(d.jobId, box);
+            } catch (e) {
+                box.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ Ошибка связи с сервером</div>';
+            }
+        }
+
+        // Опрашиваем статус задачи, пока ноутбук её не обработает.
+        async function pollInventory(jobId, box) {
+            for (let i = 0; i < 40; i++) {
+                await new Promise(r => setTimeout(r, 3000));
+                try {
+                    const r = await fetch(API_BASE + "/api/inventory-status?id=" + encodeURIComponent(jobId));
+                    const d = await r.json();
+                    if (d.ok && d.status === "done") { renderInventory(d.data, box); return; }
+                    if (d.status === "expired") {
+                        box.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ ' + esc(d.error || "Задача истекла. Проверь, что ноутбук включён и запущен.") + '</div>';
+                        return;
+                    }
+                    box.innerHTML = '<div class="owner-banner">⏳ Обрабатываем инвентарь... (если ноутбук выключен — это не сработает)</div>';
+                } catch (e) {}
+            }
+            box.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ Превышено время ожидания. Ноутбук включён?</div>';
+        }
+
+        function renderInventory(data, box) {
+            if (!data || data.ok === false) {
+                box.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ ' + esc((data && data.error) || "Ошибка оценки") + '</div>';
+                return;
+            }
+            const rows = (data.items || []).map(it => {
+                const icon = it.icon ? '<img src="' + esc(it.icon) + '" style="width:22px;height:22px;object-fit:cover;border-radius:3px;">' : '';
+                return '<tr>' +
+                    '<td>' + icon + ' <span style="color:#fff;">' + esc(it.name) + '</span></td>' +
+                    '<td>' + (parseInt(it.qty) || 0) + '</td>' +
+                    '<td style="font-family:monospace;">$' + Number(it.price || 0).toFixed(2) + '</td>' +
+                    '<td style="font-family:monospace;color:var(--green);">$' + Number(it.total || 0).toFixed(2) + '</td>' +
+                '</tr>';
+            }).join("");
+            box.innerHTML =
+                '<div class="owner-banner" style="align-items:flex-start;flex-direction:column;">' +
+                '<div style="font-size:18px;font-weight:800;color:var(--green);">💰 Оценка инвентаря: $' + Number(data.total || 0).toFixed(2) + '</div>' +
+                '<div style="font-size:12px;color:var(--text-muted);">Учтено предметов с ценой: ' + (data.valued || 0) + ' из ' + (data.count || 0) + '</div>' +
+                '</div>' +
+                '<div style="overflow-x:auto;margin-top:10px;">' +
+                '<table class="inv-table"><thead><tr><th>Предмет</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+                '</div>';
         }
 
         window.onload = function() {
