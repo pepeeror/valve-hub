@@ -134,13 +134,14 @@ export default {
         if (!candidates.includes(c)) candidates.push(c);
       }
 
+      let blocked = false;
       try {
         for (const name of candidates) {
           const pParams = new URLSearchParams({ appid, currency: "1", market_hash_name: name });
           const pResp = await fetch(`https://${STEAM_HOST}/market/priceoverview/?${pParams.toString()}`, {
             headers: { "User-Agent": "Mozilla/5.0" }
           });
-          if (!pResp.ok) continue;
+          if (!pResp.ok) { blocked = true; continue; }
           const pData = await pResp.json();
           // ВАЖНО: success:true приходит и на пустой ответ, поэтому проверяем именно lowest_price.
           if (!(pData && pData.success && pData.lowest_price)) continue;
@@ -158,8 +159,31 @@ export default {
             return jsonResponse({ ok: true, items: [itemObj] });
           }
         }
-      } catch (e) {}
+      } catch (e) { blocked = true; }
 
+      // Steam блокирует market-эндпоинты с IP Cloudflare, поэтому живой поиск
+      // часто недоступен. В этом случае ищем предмет в локальном каталоге (KV),
+      // который заполняется через админку и DEFAULT_ARCANAS.
+      if (env.VALVEHUB_DB) {
+        try {
+          const saved = await env.VALVEHUB_DB.get("dota_arcanas", { type: "json" });
+          const catalog = Array.isArray(saved) && saved.length ? saved : DEFAULT_ARCANAS;
+          const ql = q.toLowerCase();
+          const matches = catalog
+            .filter(a => String(a.name || "").toLowerCase().includes(ql) || String(a.hero || "").toLowerCase().includes(ql))
+            .slice(0, 6)
+            .map(a => {
+              const netSteam = +(a.steam_usd * 0.87).toFixed(2);
+              const bonusPct = +(((netSteam - a.market_usd) / a.market_usd) * 100).toFixed(1);
+              return { name: a.name, appid, listings: 0, steam_usd: a.steam_usd, market_usd: a.market_usd, net_steam_usd: netSteam, bonus_pct: bonusPct, live: false };
+            });
+          if (matches.length) return jsonResponse({ ok: true, items: matches, cached: true });
+        } catch (e) {}
+      }
+
+      if (blocked) {
+        return jsonResponse({ ok: false, error: "Steam ограничивает живые запросы с серверов Cloudflare. Попробуйте позже или используйте витрину аркан." }, 503);
+      }
       return jsonResponse({ ok: false, error: "Предмет не найден на Steam Market. Укажите точное английское название (например: Dragonclaw Hook, Manifold Paradox)." }, 404);
     }
 

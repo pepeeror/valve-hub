@@ -237,7 +237,7 @@
         ];
 
         async function loadAllHeroes() {
-            const cached = localStorage.getItem("vh_dota_heroes_v1");
+            const cached = localStorage.getItem("vh_dota_heroes_v2");
             if (cached) {
                 try { ALL_HEROES = JSON.parse(cached); } catch (e) {}
             }
@@ -261,11 +261,12 @@
                             ru: RU_ALIASES[slug] || "",
                             attr: h.primary_attr,
                             roles: h.roles || [],
-                            // Правильный CDN Steam (раньше был битый steamstatic.com — картинки не грузились).
-                            icon: "https://cdn.cloudflare.steamstatic.com" + h.icon
+                            // OpenDota больше не отдаёт поле icon/img, поэтому собираем адрес
+                            // картинки из slug героя — CDN отвечает 200 (проверено).
+                            icon: "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/" + slug + ".png"
                         };
                     }).sort((a, b) => a.name.localeCompare(b.name));
-                    localStorage.setItem("vh_dota_heroes_v1", JSON.stringify(ALL_HEROES));
+                    localStorage.setItem("vh_dota_heroes_v2", JSON.stringify(ALL_HEROES));
                 } catch (e) {
                     // Запасной вариант без интернета: собираем героев из локальной таблицы,
                     // но уже с иконками и нормальными английскими именами.
