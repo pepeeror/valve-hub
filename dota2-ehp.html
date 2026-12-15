@@ -213,6 +213,17 @@
             "ringmaster": "Рингмастер", "kez": "Кез"
         };
 
+        // У некоторых героев внутри игры старое "техническое" имя (не совпадает с обычным),
+        // поэтому держим карту: технический слаг -> нормальное английское название.
+        const EN_OVERRIDES = {
+            "nevermore": "Shadow Fiend", "skeleton_king": "Wraith King", "zuus": "Zeus",
+            "furion": "Nature's Prophet", "rattletrap": "Clockwerk", "shredder": "Timbersaw",
+            "obsidian_destroyer": "Outworld Destroyer", "necrolyte": "Necrophos", "wisp": "Io",
+            "magnataur": "Magnus", "life_stealer": "Lifestealer", "doom_bringer": "Doom",
+            "queenofpain": "Queen of Pain", "windrunner": "Windranger",
+            "abyssal_underlord": "Underlord", "centaur": "Centaur Warrunner"
+        };
+
         const RULES = [
             { enemies: ["phantom_assassin","windrunner","riki","arc_warden","brewmaster","butterfly"], item: "Monkey King Bar (MKB)", why: "Пробивает уклонение и промахи", heroes: ["Axe", "Razor", "Lina", "Primal Beast", "Mars"] },
             { enemies: ["bristleback","huskar","spectre","phantom_assassin","tidehunter","dragon_knight","timbersaw","shredder","viper"], item: "Silver Edge", why: "Отключает смертоносные пассивки (Break)", heroes: ["Viper", "Shadow Demon", "Doom", "Slark", "Necrophos"] },
@@ -231,25 +242,41 @@
                 try { ALL_HEROES = JSON.parse(cached); } catch (e) {}
             }
             if (!ALL_HEROES.length) {
+                const pool = document.getElementById("hero-pool");
+                pool.innerHTML = '<span style="color:var(--text-muted);font-size:13px;">⏳ Загружаем базу героев (первый раз ~2–5 сек, дальше мгновенно)...</span>';
                 try {
-                    const r = await fetch("https://api.opendota.com/api/heroes");
+                    // Ждём максимум 8 секунд, чтобы страница не "висела" без ответа.
+                    const ctrl = new AbortController();
+                    const t = setTimeout(() => ctrl.abort(), 8000);
+                    const r = await fetch("https://api.opendota.com/api/heroes", { signal: ctrl.signal });
+                    clearTimeout(t);
                     const raw = await r.json();
+                    if (!Array.isArray(raw) || !raw.length) throw new Error("empty");
                     ALL_HEROES = raw.map(h => {
                         const slug = h.name.replace("npc_dota_hero_", "");
                         return {
                             id: h.id,
                             slug,
-                            name: h.localized_name,
+                            name: EN_OVERRIDES[slug] || h.localized_name,
                             ru: RU_ALIASES[slug] || "",
                             attr: h.primary_attr,
                             roles: h.roles || [],
-                            icon: "https://steamstatic.com" + h.icon
+                            // Правильный CDN Steam (раньше был битый steamstatic.com — картинки не грузились).
+                            icon: "https://cdn.cloudflare.steamstatic.com" + h.icon
                         };
                     }).sort((a, b) => a.name.localeCompare(b.name));
                     localStorage.setItem("vh_dota_heroes_v1", JSON.stringify(ALL_HEROES));
                 } catch (e) {
+                    // Запасной вариант без интернета: собираем героев из локальной таблицы,
+                    // но уже с иконками и нормальными английскими именами.
                     ALL_HEROES = Object.entries(RU_ALIASES).map(([slug, ru], i) => ({
-                        id: i + 1, slug, name: slug.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()), ru, attr: "all", roles: [], icon: ""
+                        id: i + 1,
+                        slug,
+                        name: EN_OVERRIDES[slug] || slug.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()),
+                        ru,
+                        attr: "all",
+                        roles: [],
+                        icon: "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/" + slug + ".png"
                     }));
                 }
             }

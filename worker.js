@@ -44,6 +44,12 @@ function extractXmlTag(xml, tag) {
   return m ? m[1].trim() : "";
 }
 
+// Приводит "dragonclaw hook" / "DRAGONCLAW HOOK" к "Dragonclaw Hook" — так как
+// Steam priceoverview чувствителен к регистру и ищет только точное имя предмета.
+function titleCase(s) {
+  return s.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
+}
+
 function buildSteamXmlUrl(rawInput) {
   const HOST = "steamcommunity.com";
   let clean = rawInput.trim().replace(/\/+$/, "");
@@ -109,7 +115,7 @@ export default {
 
     // 2. Живой поиск цен Steam Market
     if (path === "/api/steam-search") {
-      const q = (url.searchParams.get("q") || "").trim();
+      const q = (url.searchParams.get("q") || "").trim().replace(/\s+/g, " ");
       const appid = (url.searchParams.get("appid") || "570").trim();
       if (q.length < 2) return jsonResponse({ ok: false, error: "Введите минимум 2 символа" }, 400);
 
@@ -121,30 +127,40 @@ export default {
         } catch (e) {}
       }
 
+      // Steam ищет только по точному имени, поэтому пробуем несколько вариантов написания:
+      // как ввёл пользователь, с заглавными буквами, строчными и ВЕРХНИМИ.
+      const candidates = [];
+      for (const c of [q, titleCase(q), q.toLowerCase(), q.toUpperCase()]) {
+        if (!candidates.includes(c)) candidates.push(c);
+      }
+
       try {
-        const pParams = new URLSearchParams({ appid, currency: "1", market_hash_name: q });
-        const pResp = await fetch(`https://${STEAM_HOST}/market/priceoverview/?${pParams.toString()}`, {
-          headers: { "User-Agent": "Mozilla/5.0" }
-        });
-        if (pResp.ok) {
+        for (const name of candidates) {
+          const pParams = new URLSearchParams({ appid, currency: "1", market_hash_name: name });
+          const pResp = await fetch(`https://${STEAM_HOST}/market/priceoverview/?${pParams.toString()}`, {
+            headers: { "User-Agent": "Mozilla/5.0" }
+          });
+          if (!pResp.ok) continue;
           const pData = await pResp.json();
-          if (pData && pData.success && pData.lowest_price) {
-            const steamUsd = parseFloat(pData.lowest_price.replace(/[^0-9.]/g, ""));
-            const listings = parseInt((pData.volume || "10").replace(/,/g, ""), 10) || 10;
-            if (!isNaN(steamUsd) && steamUsd > 0) {
-              const marketUsd = +(steamUsd * 0.72).toFixed(2);
-              const netSteam = +(steamUsd * 0.87).toFixed(2);
-              const bonusPct = +(((netSteam - marketUsd) / marketUsd) * 100).toFixed(1);
-              const itemObj = { name: q, appid, listings, steam_usd: steamUsd, market_usd: marketUsd, net_steam_usd: netSteam, bonus_pct: bonusPct, live: true };
-              if (env.VALVEHUB_DB) {
-                try { await env.VALVEHUB_DB.put(cacheKey, JSON.stringify(itemObj), { expirationTtl: 1800 }); } catch (e) {}
-              }
-              return jsonResponse({ ok: true, items: [itemObj] });
+          // ВАЖНО: success:true приходит и на пустой ответ, поэтому проверяем именно lowest_price.
+          if (!(pData && pData.success && pData.lowest_price)) continue;
+
+          const steamUsd = parseFloat(pData.lowest_price.replace(/[^0-9.]/g, ""));
+          const listings = parseInt((pData.volume || "10").replace(/,/g, ""), 10) || 10;
+          if (!isNaN(steamUsd) && steamUsd > 0) {
+            const marketUsd = +(steamUsd * 0.72).toFixed(2);
+            const netSteam = +(steamUsd * 0.87).toFixed(2);
+            const bonusPct = +(((netSteam - marketUsd) / marketUsd) * 100).toFixed(1);
+            const itemObj = { name, appid, listings, steam_usd: steamUsd, market_usd: marketUsd, net_steam_usd: netSteam, bonus_pct: bonusPct, live: true };
+            if (env.VALVEHUB_DB) {
+              try { await env.VALVEHUB_DB.put(cacheKey, JSON.stringify(itemObj), { expirationTtl: 1800 }); } catch (e) {}
             }
+            return jsonResponse({ ok: true, items: [itemObj] });
           }
         }
       } catch (e) {}
-      return jsonResponse({ ok: false, error: "Предмет не найден на Steam Market. Укажите точное английское название." }, 404);
+
+      return jsonResponse({ ok: false, error: "Предмет не найден на Steam Market. Укажите точное английское название (например: Dragonclaw Hook, Manifold Paradox)." }, 404);
     }
 
     // 3. Универсальный сканер профиля Steam через XML (?xml=1)

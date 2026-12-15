@@ -282,6 +282,23 @@
       } catch (e) {}
     }
 
+    // Кэш результатов поиска (10 минут) — повторные запросы показываются мгновенно, без ожидания Steam.
+    function marketCacheGet(q) {
+      try {
+        const c = JSON.parse(localStorage.getItem("vh_market_cache") || "{}");
+        const e = c[q.toLowerCase()];
+        if (e && Date.now() - e.ts < 10 * 60 * 1000) return e.html;
+      } catch (e) {}
+      return null;
+    }
+    function marketCachePut(q, html) {
+      try {
+        const c = JSON.parse(localStorage.getItem("vh_market_cache") || "{}");
+        c[q.toLowerCase()] = { ts: Date.now(), html };
+        localStorage.setItem("vh_market_cache", JSON.stringify(c));
+      } catch (e) {}
+    }
+
     async function searchSteamMarket() {
       const q = document.getElementById("steamQuery").value.trim();
       const grid = document.getElementById("marketGrid");
@@ -289,6 +306,8 @@
         grid.innerHTML = `<div class="status-msg">Введите минимум 2 символа для поиска.</div>`;
         return;
       }
+      const cachedHtml = marketCacheGet(q);
+      if (cachedHtml) { grid.innerHTML = cachedHtml; return; }
       grid.innerHTML = `<div class="status-msg">Запрашиваем цену со Steam Market...</div>`;
       try {
         const res = await fetch(`${API_BASE}/api/steam-search?q=${encodeURIComponent(q)}`);
@@ -297,7 +316,7 @@
           grid.innerHTML = `<div class="status-msg">${esc(data.error || "Предмет не найден.")}</div>`;
           return;
         }
-        grid.innerHTML = data.items.map(it => `
+        const html = data.items.map(it => `
           <div class="item-card">
             <div class="item-top">
               <div>
@@ -314,6 +333,8 @@
             </div>
           </div>
         `).join("");
+        grid.innerHTML = html;
+        marketCachePut(q, html);
       } catch (e) {
         grid.innerHTML = `<div class="status-msg">Ошибка соединения с API.</div>`;
       }
