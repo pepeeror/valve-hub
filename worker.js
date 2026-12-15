@@ -93,12 +93,12 @@ const CATALOG = [
   { game: "cs2", name: "MP9 | Hydra (Minimal Wear)", market_usd: 3, steam_usd: 4.5, tag: "БЮДЖЕТ" },
   { game: "cs2", name: "SSG 08 | Blood in the Water (Field-Tested)", market_usd: 15, steam_usd: 20, tag: "БЮДЖЕТ" },
   // ---- CS2: ножи (популярные) ----
-  { game: "cs2", name: "Karambit | Doppler (Factory New)", market_usd: 800, steam_usd: 1050, tag: "НОЖ" },
-  { game: "cs2", name: "Karambit | Fade (Factory New)", market_usd: 900, steam_usd: 1200, tag: "НОЖ" },
-  { game: "cs2", name: "M9 Bayonet | Doppler (Factory New)", market_usd: 700, steam_usd: 900, tag: "НОЖ" },
-  { game: "cs2", name: "Butterfly Knife | Doppler (Factory New)", market_usd: 1200, steam_usd: 1600, tag: "НОЖ" },
-  { game: "cs2", name: "Bayonet | Doppler (Factory New)", market_usd: 350, steam_usd: 470, tag: "НОЖ" },
-  { game: "cs2", name: "Flip Knife | Doppler (Factory New)", market_usd: 300, steam_usd: 400, tag: "НОЖ" },
+  { game: "cs2", name: "★ Karambit | Doppler (Factory New)", market_usd: 800, steam_usd: 1050, tag: "НОЖ" },
+  { game: "cs2", name: "★ Karambit | Fade (Factory New)", market_usd: 900, steam_usd: 1200, tag: "НОЖ" },
+  { game: "cs2", name: "★ M9 Bayonet | Doppler (Factory New)", market_usd: 700, steam_usd: 900, tag: "НОЖ" },
+  { game: "cs2", name: "★ Butterfly Knife | Doppler (Factory New)", market_usd: 1200, steam_usd: 1600, tag: "НОЖ" },
+  { game: "cs2", name: "★ Bayonet | Doppler (Factory New)", market_usd: 350, steam_usd: 470, tag: "НОЖ" },
+  { game: "cs2", name: "★ Flip Knife | Doppler (Factory New)", market_usd: 300, steam_usd: 400, tag: "НОЖ" },
 
   // ---- TF2: ключи, билеты, инструменты, ходовые предметы ----
   { game: "tf2", name: "Mann Co. Supply Crate Key", market_usd: 1.85, steam_usd: 2.45, tag: "КЛЮЧ" },
