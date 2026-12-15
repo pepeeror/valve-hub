@@ -7,7 +7,7 @@
     <title>Dota 2 Комбайн: Сканер матчей, ММР, Винрейт и Про-Конфиги | VALVE HUB</title>
     <meta name="description" content="Живой сканер профиля и последних матчей Dota 2, калькулятор ММР с Double Down, расчёт винрейта и конструктор autoexec.cfg с пресетами про-игроков.">
     <link rel="stylesheet" href="style.css">
-    <link href="https://googleapis.com" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         .tools-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
         @media (max-width: 860px) { .tools-grid { grid-template-columns: 1fr; } }
@@ -192,6 +192,16 @@
         const API_BASE = ["https:/", "valvehub-api.pepeeror.workers.dev"].join("/");
                const OD_API = "https://" + "api." + "opendota" + ".com/api/players/";
 
+        // Безопасный вывод текста в HTML — чтобы ник/аватар/ошибка из Steam не ломали страницу.
+        function esc(s) {
+            return String(s == null ? "" : s)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
 
         function getRank(mmr) {
             if (mmr >= 5620) return { name: "Титан (Immortal)", next: 0, pct: 100 };
@@ -305,7 +315,7 @@
             try {
                 const res = await fetch(API_BASE + "/api/steam-player?id=" + encodeURIComponent(q));
                 const d = await res.json();
-                if (!d.ok) { out.innerHTML = '<div class="player-card">⚠️ ' + (d.error || "Профиль не найден") + '</div>'; return; }
+                if (!d.ok) { out.innerHTML = '<div class="player-card">⚠️ ' + esc(d.error || "Профиль не найден") + '</div>'; return; }
 
                 let extra = "";
                 try {
@@ -340,9 +350,9 @@
                 } catch (e) {}
 
                 out.innerHTML = '<div class="player-card"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">' +
-                    '<img src="' + d.avatar + '" alt="" style="width:52px;height:52px;border-radius:10px;">' +
-                    '<div style="flex:1;min-width:180px;"><div style="font-weight:800;font-size:16px;color:#fff;">' + d.name + '</div>' +
-                    '<div style="font-size:12px;color:var(--text-muted);">Friend ID: <b>' + d.account_id + '</b> • SteamID64: ' + d.steamid64 + '</div></div>' +
+                    '<img src="' + esc(d.avatar) + '" alt="" style="width:52px;height:52px;border-radius:10px;">' +
+                    '<div style="flex:1;min-width:180px;"><div style="font-weight:800;font-size:16px;color:#fff;">' + esc(d.name) + '</div>' +
+                    '<div style="font-size:12px;color:var(--text-muted);">Friend ID: <b>' + esc(d.account_id) + '</b> • SteamID64: ' + esc(d.steamid64) + '</div></div>' +
                     '<div style="font-size:12px;font-weight:700;">' + (d.vac_banned ? "🚫 VAC BAN" : "✅ VAC: Чисто") + ' • ' + (d.privacy === "public" ? "🌍 Открыт" : "🔒 Закрыт") + '</div></div>' + extra + '</div>';
             } catch (e) {
                 out.innerHTML = '<div class="player-card">⚠️ Ошибка связи с сервером</div>';

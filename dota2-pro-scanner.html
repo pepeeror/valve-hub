@@ -190,6 +190,16 @@
     // ВНИМАНИЕ: Замени этот URL на свой реальный адрес воркера
     const API_BASE = "https://valvehub-api.pepeeror.workers.dev";
 
+    // Безопасный вывод текста в HTML — чтобы ник/ошибка/названия из Steam не ломали страницу.
+    function esc(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     const FALLBACK_ARCANAS = [
       { id: 1, hero: "Phantom Assassin", name: "Manifold Paradox", market_usd: 21.5, steam_usd: 29.8, tag: "ТОП ВЫГОДА" },
       { id: 2, hero: "Juggernaut", name: "Bladeform Legacy", market_usd: 22.1, steam_usd: 30.2, tag: "ЛИКВИД" },
@@ -236,8 +246,8 @@
         <div class="item-card">
           <div class="item-top">
             <div>
-              <div class="hero-name">${item.hero}</div>
-              <div class="item-name">${item.name}</div>
+              <div class="hero-name">${esc(item.hero)}</div>
+              <div class="item-name">${esc(item.name)}</div>
             </div>
             <span class="tag">${item.tag || "ВЫГОДНО"}</span>
           </div>
@@ -284,15 +294,15 @@
         const res = await fetch(`${API_BASE}/api/steam-search?q=${encodeURIComponent(q)}`);
         const data = await res.json();
         if (!data.ok || !data.items.length) {
-          grid.innerHTML = `<div class="status-msg">${data.error || "Предмет не найден."}</div>`;
+          grid.innerHTML = `<div class="status-msg">${esc(data.error || "Предмет не найден.")}</div>`;
           return;
         }
         grid.innerHTML = data.items.map(it => `
           <div class="item-card">
             <div class="item-top">
               <div>
-                <div class="hero-name">Лотов в Steam: ${it.listings}</div>
-                <div class="item-name">${it.name}</div>
+                <div class="hero-name">Лотов в Steam: ${esc(it.listings)}</div>
+                <div class="item-name">${esc(it.name)}</div>
               </div>
               <span class="tag">${it.live ? "LIVE STEAM" : "БАЗА"}</span>
             </div>
@@ -329,7 +339,7 @@
         const res = await fetch(`${API_BASE}/api/steam-player?id=${encodeURIComponent(raw)}`);
         const data = await res.json();
         if (!data.ok) {
-          box.innerHTML = `<div class="status-msg">⚠️ ${data.error || "Профиль не найден."}</div>`;
+          box.innerHTML = `<div class="status-msg">⚠️ ${esc(data.error || "Профиль не найден.")}</div>`;
           return;
         }
 
@@ -342,18 +352,18 @@
         box.innerHTML = `
           <div class="player-card">
             <div class="player-head">
-              ${data.avatar ? `<img src="${data.avatar}" alt="${data.name}" />` : ""}
+              ${data.avatar ? `<img src="${esc(data.avatar)}" alt="${esc(data.name)}" />` : ""}
               <div>
-                <h2>${data.name}</h2>
-                <div style="color:var(--muted);font-size:13px">SteamID64: <b>${data.steamid64}</b> • Dota 2 Friend ID: <b>${data.account_id}</b></div>
-                <div style="color:var(--muted);font-size:13px;margin-top:2px">Статус: ${data.state_message || data.online_state}${data.member_since ? ` • В Steam с ${data.member_since}` : ""}</div>
+                <h2>${esc(data.name)}</h2>
+                <div style="color:var(--muted);font-size:13px">SteamID64: <b>${esc(data.steamid64)}</b> • Dota 2 Friend ID: <b>${esc(data.account_id)}</b></div>
+                <div style="color:var(--muted);font-size:13px;margin-top:2px">Статус: ${esc(data.state_message || data.online_state)}${data.member_since ? ` • В Steam с ${esc(data.member_since)}` : ""}</div>
               </div>
             </div>
             <div class="stats-row">
-              <div class="stat-box"><small>Приватность</small><b>${privLabel}</b></div>
-              <div class="stat-box"><small>VAC-статус</small><b style="color:${vacColor}">${vacLabel}</b></div>
-              <div class="stat-box"><small>Трейд-статус</small><b style="color:${tradeColor}">${tradeLabel}</b></div>
-              <div class="stat-box"><small>Инвентарь</small><b><a href="inventory-value.html?id=${data.steamid64}" style="color:var(--accent-2);text-decoration:none">Оценить →</a></b></div>
+              <div class="stat-box"><small>Приватность</small><b>${esc(privLabel)}</b></div>
+              <div class="stat-box"><small>VAC-статус</small><b style="color:${vacColor}">${esc(vacLabel)}</b></div>
+              <div class="stat-box"><small>Трейд-статус</small><b style="color:${tradeColor}">${esc(tradeLabel)}</b></div>
+              <div class="stat-box"><small>Инвентарь</small><b><a href="inventory-value.html?id=${esc(data.steamid64)}" style="color:var(--accent-2);text-decoration:none">Оценить →</a></b></div>
             </div>
           </div>
         `;

@@ -67,7 +67,33 @@ window.VH = {
   }
 };
 
+// ============================================================
+// МЕНЮ НАВИГАЦИИ (общее для всех страниц)
+// Раньше <ul class="nav-links"> оставался пустым — по сайту
+// нельзя было ходить. Теперь ссылки строятся автоматически,
+// а текущая страница подсвечивается.
+// ============================================================
+const NAV_ITEMS = [
+  { href: "index.html", label: "Главная" },
+  { href: "steam-topup.html", label: "Steam" },
+  { href: "cs2-config.html", label: "CS2" },
+  { href: "dota2-tools.html", label: "Dota 2" },
+  { href: "tf2-converter.html", label: "TF2" },
+  { href: "inventory-value.html", label: "Инвентарь" }
+];
+
+function buildNav() {
+  const ul = document.querySelector(".nav-links");
+  if (!ul) return; // на страницах без шапки (dota2-pro-scanner) меню просто не строится
+  const current = location.pathname.split("/").pop() || "index.html";
+  ul.innerHTML = NAV_ITEMS.map(item => {
+    const active = item.href === current ? ' class="active"' : "";
+    return '<li><a href="' + item.href + '"' + active + '>' + item.label + '</a></li>';
+  }).join("");
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+  buildNav();
   window.VH.trackPage();
 
   // Автоматическое обновление бейджей PRO в шапке

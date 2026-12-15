@@ -7,7 +7,7 @@
     <title>Умный Контрпик-помощник драфта Dota 2 — Герои и Предметы | VALVE HUB</title>
     <meta name="description" content="Подбор контрпиков и обязательных предметов против вражеского драфта Dota 2 в реальном времени во время стадии пиков.">
     <link rel="stylesheet" href="style.css">
-    <link href="https://googleapis.com" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         .enemy-slots {
             display: grid;
@@ -159,6 +159,16 @@
         let ALL_HEROES = [];
         let pickedEnemies = [];
 
+        // Безопасный вывод текста в HTML — чтобы названия героев не ломали разметку.
+        function esc(s) {
+            return String(s == null ? "" : s)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
         const RU_ALIASES = {
             "antimage": "Антимаг", "axe": "Акс", "bane": "Бейн", "bloodseeker": "Бладсикер",
             "crystal_maiden": "ЦМка", "drow_ranger": "Дровка", "earthshaker": "Шейкер",
@@ -222,7 +232,7 @@
             }
             if (!ALL_HEROES.length) {
                 try {
-                    const r = await fetch("https://opendota.com");
+                    const r = await fetch("https://api.opendota.com/api/heroes");
                     const raw = await r.json();
                     ALL_HEROES = raw.map(h => {
                         const slug = h.name.replace("npc_dota_hero_", "");
@@ -255,9 +265,9 @@
                 if (h) {
                     html += `<div class="enemy-slot filled">
                         <button class="remove-hero" onclick="removeEnemy(${i})">✕</button>
-                        ${h.icon ? `<img src="${h.icon}" alt="" style="width:28px;height:28px;margin-bottom:4px;">` : ""}
-                        <b style="font-size:13px;">${h.name}</b>
-                        <small style="color:var(--text-muted);font-size:10px;">${h.ru.split(" ")[0] || ""}</small>
+                        ${h.icon ? `<img src="${esc(h.icon)}" alt="" style="width:28px;height:28px;margin-bottom:4px;">` : ""}
+                        <b style="font-size:13px;">${esc(h.name)}</b>
+                        <small style="color:var(--text-muted);font-size:10px;">${esc(h.ru.split(" ")[0] || "")}</small>
                     </div>`;
                 } else {
                     html += `<div class="enemy-slot"><span style="color:var(--text-muted);font-size:12px;">Слот #${i + 1}</span></div>`;
@@ -275,8 +285,8 @@
             );
             document.getElementById("hero-pool").innerHTML = filtered.map(h => `
                 <button class="hero-chip ${pickedSlugs.has(h.slug) ? "picked" : ""}" onclick="pickEnemy('${h.slug}')" style="display:inline-flex;align-items:center;gap:6px;">
-                    ${h.icon ? `<img src="${h.icon}" alt="" style="width:18px;height:18px;">` : ""}
-                    <span>${h.name}</span>
+                    ${h.icon ? `<img src="${esc(h.icon)}" alt="" style="width:18px;height:18px;">` : ""}
+                    <span>${esc(h.name)}</span>
                 </button>
             `).join("");
         }
