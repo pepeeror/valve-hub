@@ -296,9 +296,12 @@
                     const tradeText = data.trade_ban === "None" ? "✅ Трейд: Открыт" : `⚠️ Трейд: ${data.trade_ban}`;
                     const privText = data.privacy === "public" ? "🌍 Открытый" : "🔒 Закрытый";
                     const sinceText = data.member_since ? `📅 С ${data.member_since}` : "";
+                    const esc = (s) => String(s == null ? "" : s)
+                        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
                     document.getElementById('qs-badges').innerHTML = [privText, vacText, tradeText, sinceText]
                         .filter(Boolean)
-                        .map(t => `<span class="qs-pill">${t}</span>`)
+                        .map(t => `<span class="qs-pill">${esc(t)}</span>`)
                         .join("");
                     document.getElementById('qs-inv-link').href = `inventory-value.html?id=${data.steamid64}`;
                     qsResult.style.display = "flex";
