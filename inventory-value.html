@@ -160,6 +160,7 @@
         let sym = { USD: "$", BYN: "BYN ", RUB: "₽", KZT: "₸" };
         // FIX: демо-предметы убраны — пользователь должен видеть пустой список, а не чужой инвентарь.
         let items = [];
+        let lastSteamId = null; // чтобы переключение игры перезапрашивало инвентарь
 
         // FIX: безопасное экранирование HTML — защита от XSS в названиях предметов/профилей.
         function esc(s) {
@@ -182,6 +183,8 @@
             btn.classList.add("active");
             const q = document.getElementById("add-item-name").value.trim();
             if (q.length >= 2) searchMarket(q);
+            // Если профиль уже проверяли — перезапрашиваем инвентарь для новой игры.
+            if (lastSteamId) requestInventory(lastSteamId, appId);
         }
 
         function setCur(cur, btn) {
@@ -289,6 +292,7 @@
                     '<div style="font-size:12px;color:var(--text-muted);">SteamID64: ' + esc(pData.steamid64) + ' • ' + (pData.vac_banned ? '🚫 VAC BAN' : '✅ VAC: Чисто') + ' • <a href="' + esc(profLink) + '" target="_blank" style="color:var(--accent);">Открыть инвентарь в Steam ↗</a></div></div>' +
                 '</div>';
                 // Запрашиваем оценку инвентаря у домашнего ноутбука.
+                lastSteamId = pData.steamid64;
                 requestInventory(pData.steamid64, currentApp);
             } catch (e) {
                 st.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ Ошибка связи с сервером API</div>';
@@ -337,6 +341,10 @@
         function renderInventory(data, box) {
             if (!data || data.ok === false) {
                 box.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ ' + esc((data && data.error) || "Ошибка оценки") + '</div>';
+                return;
+            }
+            if (data.empty || (parseInt(data.count) || 0) === 0) {
+                box.innerHTML = '<div class="owner-banner" style="border-color:var(--gold);">📭 В выбранной игре инвентарь пуст или закрыт. Переключи вкладку игры выше (CS2 / Dota 2 / TF2).</div>';
                 return;
             }
             const rows = (data.items || []).map(it => {
