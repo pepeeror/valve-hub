@@ -56,6 +56,31 @@ window.VH = {
     }
   },
 
+  // Живой каталог с ценами (кэш 5 минут в рамках вкладки)
+  async getCatalog(game, force) {
+    const key = "vh_catalog_" + (game || "all");
+    if (!force) {
+      try {
+        const cached = sessionStorage.getItem(key);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Date.now() - parsed.ts < 5 * 60 * 1000) return parsed.data;
+        }
+      } catch (e) {}
+    }
+    try {
+      const res = await fetch(`${VH_API}/api/catalog${game ? "?game=" + encodeURIComponent(game) : ""}`);
+      const data = await res.json();
+      if (data && data.ok) {
+        try { sessionStorage.setItem(key, JSON.stringify({ ts: Date.now(), data })); } catch (e) {}
+        return data;
+      }
+    } catch (e) {
+      console.warn("VALVEHUB catalog offline:", e);
+    }
+    return null;
+  },
+
   // Трекинг посещаемости страницы
   trackPage() {
     const page = location.pathname.split("/").pop() || "index.html";

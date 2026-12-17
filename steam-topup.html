@@ -37,6 +37,14 @@
                 </div>
             </div>
 
+            <div class="form-group">
+                <label for="live-item">⚡ Живые цены: выбрать предмет из каталога</label>
+                <select id="live-item">
+                    <option value="">— загружаю список предметов... —</option>
+                </select>
+                <div id="live-note" style="font-size:12px;color:var(--text-muted);margin-top:6px;"></div>
+            </div>
+
             <div class="form-row">
                 <div class="form-group">
                     <label>Цена предмета на маркете</label>
@@ -199,6 +207,43 @@
 
             calcTopup();
             calcFeesFromBuyer();
+
+            // --- Живые цены из каталога ---
+            (function initLive() {
+                const sel = document.getElementById('live-item');
+                const note = document.getElementById('live-note');
+                if (!sel || !note) return;
+                if (!window.VH || !window.VH.getCatalog) {
+                    sel.innerHTML = '<option value="">— нет связи с каталогом —</option>';
+                    return;
+                }
+                note.textContent = 'Загружаю живые цены...';
+                window.VH.getCatalog().then(data => {
+                    if (!data || !Array.isArray(data.items)) {
+                        sel.innerHTML = '<option value="">— не удалось загрузить —</option>';
+                        note.textContent = '⚠️ Не удалось загрузить каталог. Попробуй обновить страницу.';
+                        return;
+                    }
+                    const items = data.items.filter(i => i.steam_usd > 0 && i.market_usd > 0);
+                    items.sort((a, b) => (b.bonus_pct || 0) - (a.bonus_pct || 0));
+                    sel.innerHTML = '<option value="">— выбери предмет —</option>' +
+                        items.map((it, i) => '<option value="' + i + '">' + it.name +
+                            ' — маркет $' + Number(it.market_usd).toFixed(2) +
+                            ' · Steam $' + Number(it.steam_usd).toFixed(2) + '</option>').join('');
+                    note.textContent = 'Живые цены: ' + items.length + ' предметов' +
+                        (data.updated ? ' · обновлено ' + new Date(data.updated).toLocaleString('ru-RU') : '');
+                    sel.addEventListener('change', () => {
+                        if (sel.value === '') return;
+                        const it = items[Number(sel.value)];
+                        if (!it) return;
+                        document.getElementById('market-price').value = it.market_usd;
+                        document.getElementById('steam-price').value = it.steam_usd;
+                        calcTopup();
+                    });
+                }).catch(() => {
+                    note.textContent = '⚠️ Ошибка загрузки цен';
+                });
+            })();
         };
     </script>
     

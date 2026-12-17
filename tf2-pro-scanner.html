@@ -90,6 +90,11 @@
                 </div>
             </div>
 
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+                <div id="tf2-updated" style="font-size:12px;color:var(--text-muted);">Загружаю живые цены...</div>
+                <input type="text" id="tf2-search" placeholder="Поиск по предмету..." style="max-width:260px;">
+            </div>
+
             <div class="table-container" id="tf2-table-container">
                 <table class="pro-table">
                     <thead>
@@ -173,9 +178,10 @@
                     <thead>
                         <tr>
                             <th>Предмет</th>
-                            <th>Покупка (Ref)</th>
-                            <th>Продажа (Ref)</th>
-                            <th>Профит (Ref / %)</th>
+                            <th>Покупка ($)</th>
+                            <th>Steam ($)</th>
+                            <th>Чистыми (-13%)</th>
+                            <th>Профит ($ / %)</th>
                         </tr>
                     </thead>
                     <tbody id="arb-tbody"></tbody>
@@ -362,25 +368,27 @@
         // ==========================================
         // ДАННЫЕ
         // ==========================================
-        let tf2Data = [
-            { name: 'Mann Co. Supply Crate Key', buy: 1.85, sell: 2.45, liquidity: '500/д' },
-            { name: 'Tour of Duty Ticket', buy: 0.80, sell: 1.10, liquidity: '300/д' },
-            { name: 'Name Tag', buy: 0.50, sell: 0.80, liquidity: '400/д' },
-            { name: 'Description Tag', buy: 0.40, sell: 0.70, liquidity: '400/д' },
-            { name: 'Backpack Expander', buy: 0.60, sell: 0.95, liquidity: '200/д' },
-            { name: 'Taunt: The Schadenfreude', buy: 2.50, sell: 3.80, liquidity: '100/д' }
-        ];
+        // Живые цены приходят из каталога (Steam + маркет).
+        let tf2Data = [];
+        let arbData = [];
+        let customTf2 = [];
+        let customArb = [];
+        let liveUpdated = null;
+        let RATE = { USD: 1, BYN: 3.28, RUB: 98.5, KZT: 495 };
 
-        let arbData = [
-            { name: 'Strange Part: Kills', buy: 10, sell: 15, type: 'Ref' },
-            { name: 'Paint: A Distinctive Lack of Hue', buy: 110, sell: 135, type: 'Ref' },
-            { name: 'Australium Ambassador', buy: 20, sell: 28, type: 'Keys' },
-            { name: 'Taunt: Kazotsky Kick', buy: 5, sell: 8, type: 'Ref' },
-            { name: 'Professional Killstreak Scattergun Kit', buy: 15, sell: 25, type: 'Ref' },
-            { name: 'Mann Co. Supply Crate #82', buy: 2, sell: 4, type: 'Ref' },
-            { name: 'Tour of Duty Ticket', buy: 0.80, sell: 1.10, type: 'USD' },
-            { name: 'Dueling Mini-Game', buy: 1, sell: 2, type: 'Ref' }
-        ];
+        function esc(s) {
+            return String(s == null ? "" : s)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function fmtUpdated(ts) {
+            if (!ts) return "цены ещё не обновлялись с ноутбука (показаны данные каталога)";
+            return "обновлено: " + new Date(ts).toLocaleString("ru-RU");
+        }
 
         // ==========================================
         // PRO-СИСТЕМА
@@ -442,34 +450,46 @@
             const budget = parseFloat(document.getElementById('tf2-budget').value) || 5000;
             const currency = document.getElementById('tf2-currency').value;
             const isPro = isProActive();
+            const q = (document.getElementById('tf2-search').value || '').trim().toLowerCase();
+            const rate = RATE[currency] || 1;
 
-            // Курсы (упрощенно)
-            let rate = 1;
-            if (currency === 'RUB') rate = 90;
-            else if (currency === 'BYN') rate = 3.2;
+            const rows = [...tf2Data, ...customTf2].filter(d => !q || String(d.name).toLowerCase().includes(q));
+            let shown = 0;
 
-            tf2Data.forEach((d) => {
-                const steamNet = d.sell * 0.8695;
-                const profit = steamNet - d.buy;
-                const roi = (profit / d.buy) * 100;
-                const itemsCount = Math.floor((budget / rate) / d.buy);
+            rows.forEach((d) => {
+                const buy = Number(d.market_usd != null ? d.market_usd : d.buy);
+                const sell = Number(d.steam_usd != null ? d.steam_usd : d.sell);
+                if (!(buy > 0) || !(sell > 0)) return;
+                const steamNet = d.net_steam_usd != null ? d.net_steam_usd : sell * 0.8695;
+                const profit = steamNet - buy;
+                const roi = (profit / buy) * 100;
+                const itemsCount = Math.floor((budget / rate) / buy);
+                shown++;
 
                 const tr = document.createElement('tr');
+                const live = d.live !== false;
+                const mark = live ? "" : "≈";
+                const tip = live ? "" : ' title="ориентировочная цена (ещё не обновлена с ноутбука)"';
                 tr.innerHTML = `
-                    <td style="font-weight: 600;">${d.name}</td>
-                    <td>${(d.buy * rate).toFixed(2)} ${currency}</td>
-                    <td>${(steamNet * rate).toFixed(2)} ${currency}</td>
+                    <td style="font-weight: 600;">${esc(d.name)}</td>
+                    <td${tip}>${mark}${(buy * rate).toFixed(2)} ${currency}</td>
+                    <td${tip}>${mark}${(steamNet * rate).toFixed(2)} ${currency}</td>
                     <td>${itemsCount} шт.</td>
-                    <td><span class="profit-green">+${roi.toFixed(1)}%</span></td>
+                    <td><span class="profit-green">${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%</span></td>
                 `;
                 tbody.appendChild(tr);
             });
 
+            if (!shown) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:16px;">Ничего не найдено — попробуй другой запрос.</td></tr>';
+            }
+
             if (!isPro) {
-                const rows = tbody.querySelectorAll('tr');
-                rows.forEach((row, i) => {
-                    if (i >= 2) row.style.filter = 'blur(5px)';
-                });
+                const r = tbody.querySelectorAll('tr');
+                r.forEach((row, i) => { if (i >= 2) row.style.filter = 'blur(5px)'; });
+            } else {
+                const r = tbody.querySelectorAll('tr');
+                r.forEach(row => { row.style.filter = 'none'; });
             }
         }
 
@@ -511,46 +531,58 @@
         });
 
         // ==========================================
-        // АРБИТРАЖ
+        // АРБИТРАЖ (живые цены каталога + ручные связки)
         // ==========================================
         function renderArbTable() {
             const tbody = document.getElementById('arb-tbody');
             tbody.innerHTML = '';
             const isPro = isProActive();
 
-            arbData.forEach((d) => {
-                const profit = d.sell - d.buy;
-                const roi = (profit / d.buy) * 100;
+            const rows = [...arbData, ...customArb];
+            let shown = 0;
+
+            rows.forEach((d) => {
+                const buy = Number(d.market_usd != null ? d.market_usd : d.buy);
+                const sell = Number(d.steam_usd != null ? d.steam_usd : d.sell);
+                if (!(buy > 0) || !(sell > 0)) return;
+                const net = d.net_steam_usd != null ? d.net_steam_usd : sell * 0.8695;
+                const profit = net - buy;
+                const roi = (profit / buy) * 100;
+                shown++;
 
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td style="font-weight: 600;">${d.name}</td>
-                    <td>${d.buy} ${d.type}</td>
-                    <td>${d.sell} ${d.type}</td>
-                    <td><span class="profit-green">+${profit.toFixed(2)} ${d.type}</span><br><span class="roi-badge">+${roi.toFixed(1)}%</span></td>
+                    <td style="font-weight: 600;">${esc(d.name)}</td>
+                    <td>$${buy.toFixed(2)}</td>
+                    <td>$${sell.toFixed(2)}</td>
+                    <td>$${net.toFixed(2)}</td>
+                    <td><span class="profit-green">${profit >= 0 ? '+' : ''}$${profit.toFixed(2)}</span><br><span class="roi-badge">${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%</span></td>
                 `;
                 tbody.appendChild(tr);
             });
 
+            if (!shown) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:16px;">Нет данных — не удалось загрузить цены.</td></tr>';
+            }
+
             if (!isPro) {
-                const rows = tbody.querySelectorAll('tr');
-                rows.forEach((row, i) => {
-                    if (i >= 2) row.style.filter = 'blur(5px)';
-                });
+                const r = tbody.querySelectorAll('tr');
+                r.forEach((row, i) => { if (i >= 2) row.style.filter = 'blur(5px)'; });
+            } else {
+                const r = tbody.querySelectorAll('tr');
+                r.forEach(row => { row.style.filter = 'none'; });
             }
         }
 
         document.getElementById('btn-add-arb').addEventListener('click', () => {
             const name = prompt('Название предмета:');
             if (!name) return;
-            const buy = parseFloat(prompt('Цена покупки:'));
-            const sell = parseFloat(prompt('Цена продажи:'));
-            const type = prompt('Тип валюты (Ref, Keys, USD):') || 'Ref';
-            
-            if (!isNaN(buy) && !isNaN(sell)) {
-                arbData.push({ name, buy, sell, type });
-                renderArbTable();
-            }
+            const buy = parseFloat(prompt('Цена покупки ($):'));
+            if (isNaN(buy) || buy <= 0) return;
+            const sell = parseFloat(prompt('Цена продажи в Steam ($):'));
+            if (isNaN(sell) || sell <= 0) return;
+            customArb.push({ name, buy, sell });
+            renderArbTable();
         });
 
         // ==========================================
@@ -656,6 +688,51 @@
         });
 
         // ==========================================
+        // ЖИВЫЕ ДАННЫЕ
+        // ==========================================
+        async function loadRates() {
+            try {
+                const api = (window.VH && window.VH.api) || "https://valvehub-api.pepeeror.workers.dev";
+                const r = await fetch(api + "/api/prices");
+                const d = await r.json();
+                if (d && d.rates) Object.assign(RATE, d.rates);
+                renderTF2Table();
+            } catch (e) {}
+        }
+
+        async function loadLive() {
+            const info = document.getElementById('tf2-updated');
+            let data = null;
+            if (window.VH && window.VH.getCatalog) data = await window.VH.getCatalog("tf2");
+            if (!data || !Array.isArray(data.items)) {
+                if (info) info.textContent = "⚠️ Не удалось загрузить каталог. Попробуй обновить страницу.";
+                return;
+            }
+            liveUpdated = data.updated || null;
+            const items = data.items.filter(i => i.steam_usd > 0 && i.market_usd > 0);
+            items.sort((a, b) => (b.bonus_pct || 0) - (a.bonus_pct || 0));
+            tf2Data = items;
+            arbData = items.slice();
+            const liveCount = items.filter(i => i.live !== false).length;
+            if (info) info.textContent = "✅ " + items.length + " предметов (живых цен: " + liveCount + ") · " + fmtUpdated(liveUpdated) + " · ≈ — ориентировочно";
+            renderTF2Table();
+            renderArbTable();
+        }
+
+        document.getElementById('tf2-search').addEventListener('input', renderTF2Table);
+
+        document.getElementById('btn-add-tf2').addEventListener('click', () => {
+            const name = prompt('Название предмета:');
+            if (!name) return;
+            const buy = parseFloat(prompt('Цена покупки на маркете ($):'));
+            if (isNaN(buy) || buy <= 0) return;
+            const sell = parseFloat(prompt('Цена продажи в Steam ($):'));
+            if (isNaN(sell) || sell <= 0) return;
+            customTf2.push({ name, buy, sell });
+            renderTF2Table();
+        });
+
+        // ==========================================
         // ИНИЦИАЛИЗАЦИЯ
         // ==========================================
         window.onload = function() {
@@ -666,6 +743,8 @@
             calcUnbox();
             calcMvM();
             calcPricer();
+            loadRates();
+            loadLive();
         };
     </script>
     

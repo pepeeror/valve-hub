@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Админ-панель | VALVE HUB</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        .admin-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        .admin-table th { text-align: left; font-size: 12px; color: var(--text-muted); padding: 10px; border-bottom: 1px solid var(--border); background: var(--bg-input); }
+        .admin-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle; }
+        .admin-table input { padding: 6px 8px; font-size: 13px; }
+        .admin-msg { font-size: 13px; margin-top: 10px; }
+</style>
+</head>
+<body>
+    <header>
+        <div class="nav-container">
+            <a href="index.html" class="logo">VALVE<span>HUB</span></a>
+            <ul class="nav-links"></ul>
+        </div>
+    </header>
+
+    <main>
+        <div style="margin-bottom: 24px;">
+            <h1 style="font-size: 28px; margin-bottom: 8px;">🛡️ Админ-панель</h1>
+            <p style="color: var(--text-muted);">Управление PRO-ключами и витриной аркан. Страница не индексируется и в меню не выводится.</p>
+        </div>
+
+        <!-- Вход -->
+        <section class="calculator-section">
+            <h2 class="calc-title">🔑 Вход администратора</h2>
+            <div class="form-row">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="admin-secret">Пароль администратора (ADMIN_SECRET)</label>
+                    <input type="password" id="admin-secret" placeholder="Введите секрет">
+                </div>
+                <div class="form-group" style="display: flex; align-items: flex-end; margin-bottom: 0;">
+                    <button type="button" id="btn-login" class="btn" style="width: 100%;">Войти</button>
+                </div>
+            </div>
+            <div id="admin-status" class="admin-msg" style="color: var(--text-muted);">Пароль хранится только в этой вкладке (sessionStorage) и никуда не записывается.</div>
+        </section>
+
+        <!-- Ключи -->
+        <section class="calculator-section" id="keys-section" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+                <h2 class="calc-title" style="margin: 0;">🎛️ PRO-ключи</h2>
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                    <select id="key-plan" style="width: auto; padding: 8px;">
+                        <option value="PRO">PRO</option>
+                        <option value="PRO+">PRO+</option>
+                    </select>
+                    <button type="button" id="btn-create-key" class="btn" style="width: auto; padding: 8px 14px;">Создать ключ</button>
+                    <button type="button" id="btn-refresh-keys" class="btn" style="width: auto; padding: 8px 14px;">Обновить список</button>
+                </div>
+            </div>
+
+            <div id="new-key-box" style="display: none; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px;">
+                <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">Новый ключ — передай его покупателю:</div>
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <b id="new-key" style="font-family: monospace; font-size: 18px; color: var(--green);"></b>
+                    <button type="button" id="btn-copy-key" class="btn" style="width: auto; padding: 6px 12px; font-size: 12px;">📋 Скопировать</button>
+                </div>
+            </div>
+
+            <div style="overflow-x: auto;">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Ключ</th>
+                            <th>План</th>
+                            <th>Статус</th>
+                            <th>Создан</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="keys-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Витрина аркан -->
+        <section class="calculator-section" id="arcanas-section" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+                <h2 class="calc-title" style="margin: 0;">🃏 Витрина аркан Dota 2</h2>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button type="button" id="btn-add-arcana" class="btn" style="width: auto; padding: 8px 14px;">+ Добавить</button>
+                    <button type="button" id="btn-save-arcanas" class="btn" style="width: auto; padding: 8px 14px;">💾 Сохранить витрину</button>
+                </div>
+            </div>
+            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">Цены здесь — статичные (запасные). Живые цены подставляются автоматически, когда ноутбук обновляет каталог.</p>
+
+            <div style="overflow-x: auto;">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Герой</th>
+                            <th>Название</th>
+                            <th>Маркет ($)</th>
+                            <th>Steam ($)</th>
+                            <th>Тег</th>
+                        </tr>
+                    </thead>
+                    <tbody id="arcanas-tbody"></tbody>
+                </table>
+            </div>
+            <div id="arcanas-status" class="admin-msg"></div>
+        </section>
+    </main>
+
+    <footer>
+        <p>&copy; 2026 VALVE HUB — Админ-панель</p>
+    </footer>
+
+    <script>
+        const API_BASE = ["https:/", "valvehub-api.pepeeror.workers.dev"].join("/");
+        let adminSecret = sessionStorage.getItem("vh_admin_secret") || "";
+        let arcanas = [];
+
+        function esc(s) {
+            return String(s == null ? "" : s)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function fmtDate(ts) {
+            if (!ts) return "—";
+            try { return new Date(ts).toLocaleString("ru-RU"); } catch (e) { return "—"; }
+        }
+
+        function setStatus(id, text, color) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.textContent = text;
+            el.style.color = color || "var(--text-muted)";
+        }
+
+        async function adminCall(body) {
+            try {
+                const res = await fetch(API_BASE + "/api/admin", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(Object.assign({ secret: adminSecret }, body))
+                });
+                return await res.json();
+            } catch (e) {
+                return { ok: false, error: "Нет связи с сервером API" };
+            }
+        }
+
+        // ---------- Вход ----------
+        async function login() {
+            const s = document.getElementById("admin-secret").value.trim();
+            if (!s) { setStatus("admin-status", "Введите пароль администратора.", "var(--gold)"); return; }
+            adminSecret = s;
+            const res = await adminCall({ action: "list_keys" });
+            if (!res.ok) {
+                adminSecret = "";
+                sessionStorage.removeItem("vh_admin_secret");
+                setStatus("admin-status", "❌ " + (res.error || "Неверный пароль"), "var(--red)");
+                return;
+            }
+            sessionStorage.setItem("vh_admin_secret", s);
+            setStatus("admin-status", "✅ Вход выполнен", "var(--green)");
+            document.getElementById("keys-section").style.display = "";
+            document.getElementById("arcanas-section").style.display = "";
+            showKeys(res.keys || []);
+            loadArcanas();
+        }
+
+        // ---------- Ключи ----------
+        function showKeys(list) {
+            const tb = document.getElementById("keys-tbody");
+            if (!list.length) {
+                tb.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:16px;">Ключей пока нет — создай первый.</td></tr>';
+                return;
+            }
+            tb.innerHTML = list.map(k => {
+                const key = esc(k.key);
+                return '<tr>' +
+                    '<td style="font-family:monospace;">' + key + '</td>' +
+                    '<td>' + esc(k.plan) + '</td>' +
+                    '<td>' + (k.active ? '✅ активен' : '—') + '</td>' +
+                    '<td>' + fmtDate(k.created) + '</td>' +
+                    '<td style="text-align:right;"><button type="button" class="btn" data-del-key="' + key + '" style="width:auto;padding:6px 10px;font-size:12px;background:rgba(239,68,68,0.12);color:var(--red);border-color:rgba(239,68,68,0.3);">Удалить</button></td>' +
+                    '</tr>';
+            }).join("");
+        }
+
+        async function refreshKeys() {
+            const res = await adminCall({ action: "list_keys" });
+            if (res.ok) showKeys(res.keys || []);
+            else setStatus("admin-status", "❌ " + (res.error || "Ошибка"), "var(--red)");
+        }
+
+        // ---------- Витрина ----------
+        async function loadArcanas() {
+            setStatus("arcanas-status", "Загружаю витрину...", "var(--text-muted)");
+            try {
+                const res = await fetch(API_BASE + "/api/dota-arcanas");
+                const data = await res.json();
+                arcanas = (data && data.items ? data.items : []).map(a => ({
+                    hero: a.hero || "",
+                    name: a.name || "",
+                    market_usd: Number(a.market_usd) || 0,
+                    steam_usd: Number(a.steam_usd) || 0,
+                    tag: a.tag || ""
+                }));
+                renderArcanas();
+                setStatus("arcanas-status", "Загружено позиций: " + arcanas.length, "var(--text-muted)");
+            } catch (e) {
+                setStatus("arcanas-status", "❌ Не удалось загрузить витрину", "var(--red)");
+            }
+        }
+
+        function readArcanasFromDom() {
+            const rows = Array.from(document.querySelectorAll("#arcanas-tbody tr"));
+            arcanas = rows.map(tr => ({
+                hero: tr.querySelector(".a-hero") ? tr.querySelector(".a-hero").value.trim() : "",
+                name: tr.querySelector(".a-name") ? tr.querySelector(".a-name").value.trim() : "",
+                market_usd: tr.querySelector(".a-market") ? (parseFloat(tr.querySelector(".a-market").value) || 0) : 0,
+                steam_usd: tr.querySelector(".a-steam") ? (parseFloat(tr.querySelector(".a-steam").value) || 0) : 0,
+                tag: tr.querySelector(".a-tag") ? tr.querySelector(".a-tag").value.trim() : ""
+            }));
+        }
+
+        function renderArcanas() {
+            const tb = document.getElementById("arcanas-tbody");
+            if (!arcanas.length) {
+                tb.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:16px;">Список пуст — нажми «+ Добавить».</td></tr>';
+                return;
+            }
+            tb.innerHTML = arcanas.map((a, i) => {
+                return '<tr>' +
+                    '<td><input type="text" class="a-hero" value="' + esc(a.hero) + '"></td>' +
+                    '<td><input type="text" class="a-name" value="' + esc(a.name) + '" style="min-width:220px;"></td>' +
+                    '<td><input type="number" class="a-market" step="0.01" min="0" value="' + esc(a.market_usd) + '" style="width:90px;"></td>' +
+                    '<td><input type="number" class="a-steam" step="0.01" min="0" value="' + esc(a.steam_usd) + '" style="width:90px;"></td>' +
+                    '<td><input type="text" class="a-tag" value="' + esc(a.tag) + '"></td>' +
+                    '</tr>';
+            }).join("");
+        }
+
+        // ---------- Обработчики ----------
+        window.onload = function() {
+            document.getElementById("btn-login").addEventListener("click", login);
+            document.getElementById("admin-secret").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+            document.getElementById("btn-refresh-keys").addEventListener("click", refreshKeys);
+
+            document.getElementById("btn-create-key").addEventListener("click", async () => {
+                const plan = document.getElementById("key-plan").value || "PRO";
+                const res = await adminCall({ action: "create_key", plan });
+                if (!res.ok) { alert("❌ " + (res.error || "Ошибка")); return; }
+                document.getElementById("new-key").textContent = res.key;
+                document.getElementById("new-key-box").style.display = "block";
+                refreshKeys();
+            });
+
+            document.getElementById("btn-copy-key").addEventListener("click", () => {
+                const key = document.getElementById("new-key").textContent;
+                if (!key) return;
+                navigator.clipboard.writeText(key).then(() => {
+                    const btn = document.getElementById("btn-copy-key");
+                    const orig = btn.textContent;
+                    btn.textContent = "✅ Скопировано";
+                    setTimeout(() => btn.textContent = orig, 1500);
+                });
+            });
+
+            document.getElementById("keys-tbody").addEventListener("click", async (e) => {
+                const btn = e.target.closest("[data-del-key]");
+                if (!btn) return;
+                const key = btn.getAttribute("data-del-key");
+                if (!confirm("Удалить ключ " + key + "? Он перестанет работать.")) return;
+                const res = await adminCall({ action: "delete_key", key });
+                if (res.ok) refreshKeys(); else alert("❌ " + (res.error || "Ошибка"));
+            });
+
+            document.getElementById("btn-add-arcana").addEventListener("click", () => {
+                readArcanasFromDom();
+                arcanas.push({ hero: "", name: "", market_usd: 0, steam_usd: 0, tag: "" });
+                renderArcanas();
+            });
+
+            document.getElementById("btn-save-arcanas").addEventListener("click", async () => {
+                readArcanasFromDom();
+                const items = arcanas.filter(a => a.name);
+                const res = await adminCall({ action: "save_arcanas", items });
+                if (res.ok) setStatus("arcanas-status", "✅ Сохранено позиций: " + res.count, "var(--green)");
+                else setStatus("arcanas-status", "❌ " + (res.error || "Ошибка"), "var(--red)");
+            });
+
+            // Автовход, если пароль уже введён в этой вкладке
+            if (adminSecret) {
+                document.getElementById("admin-secret").value = adminSecret;
+                login();
+            }
+        };
+    </script>
+    <script src="nav.js"></script>
+</body>
+</html>

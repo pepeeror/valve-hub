@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PRO Сканер контрактов и арбитража CS2 | VALVE HUB</title>
+    <title>PRO Сканер цен и арбитража CS2 | VALVE HUB</title>
     <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
@@ -53,37 +53,42 @@
     <main>
         <div style="margin-bottom: 30px;">
             <h1 style="font-size: 28px; margin-bottom: 10px;">PRO Сканер CS2 <span style="font-size: 14px; color: var(--gold); border: 1px solid var(--gold); padding: 2px 8px; border-radius: 6px; vertical-align: middle;">PREMIUM</span></h1>
-            <p style="color: var(--text-muted);">Эксклюзивные рецепты контрактов и арбитражные связки для трейдеров.</p>
+            <p style="color: var(--text-muted);">Живые цены Steam и маркетов, лучшие предметы для пополнения и арбитражные связки для трейдеров.</p>
         </div>
 
-        <!-- PRO-Контракты -->
+        <!-- PRO-Живые цены -->
         <section class="calculator-section">
-            <h2 class="calc-title">📈 База готовых рецептов контрактов (ROI > 105%)</h2>
-            
-            <div class="filter-chips" id="contract-filters">
-                <div class="chip active" data-filter="all">Все редкости</div>
-                <div class="chip" data-filter="milspec">Ширпотреб → Промышленное</div>
-                <div class="chip" data-filter="restricted">Промышленное → Армейское</div>
-                <div class="chip" data-filter="classified">Армейское → Запрещённое</div>
-                <div class="chip" data-filter="covert">Запрещённое → Засекреченное</div>
-            </div>
+            <h2 class="calc-title">📈 Живые цены: лучшие предметы CS2 для пополнения Steam</h2>
 
-            <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 20px;">
-                <label style="margin: 0;">Ваш бюджет на крафт:</label>
-                <input type="number" id="craft-budget" value="100" min="1" step="1" style="width: 100px;">
-                <button id="btn-recalc-crafts" class="btn" style="width: auto; padding: 8px 16px;">Пересчитать</button>
+            <div class="form-row" style="margin-bottom: 10px;">
+                <div class="form-group" style="flex: 2; margin-bottom: 0;">
+                    <label for="scan-search">Поиск по предмету</label>
+                    <input type="text" id="scan-search" placeholder="Например: Redline, Asiimov, Karambit...">
+                </div>
+                <div class="form-group" style="flex: 1; margin-bottom: 0;">
+                    <label for="scan-sort">Сортировка</label>
+                    <select id="scan-sort">
+                        <option value="bonus">По выгоде (лучшие сверху)</option>
+                        <option value="steam_desc">По цене Steam (дорогие)</option>
+                        <option value="steam_asc">По цене Steam (дешёвые)</option>
+                        <option value="name">По названию</option>
+                    </select>
+                </div>
+                <div class="form-group" style="flex: 1; margin-bottom: 0;">
+                    <button type="button" id="btn-refresh-catalog" class="btn" style="width: 100%; height: 100%;">🔄 Обновить цены</button>
+                </div>
             </div>
+            <div id="catalog-updated" style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">Загружаю живые цены...</div>
 
             <div class="table-container" id="contract-table-container">
                 <table class="pro-table">
                     <thead>
                         <tr>
-                            <th>Рецепт (10x вход)</th>
-                            <th>Стоимость ($)</th>
-                            <th>Возможные исходы</th>
-                            <th>EV ($)</th>
-                            <th>Профит / ROI</th>
-                            <th></th>
+                            <th>Предмет</th>
+                            <th>Маркет ($)</th>
+                            <th>Steam ($)</th>
+                            <th>На баланс (-13%)</th>
+                            <th>Выгода</th>
                         </tr>
                     </thead>
                     <tbody id="contract-tbody"></tbody>
@@ -91,7 +96,7 @@
                 <div id="contract-lock" class="pro-lock-overlay" style="display: none;">
                     <div class="pro-lock-content">
                         <h3>🔒 Доступно в PRO-подписке</h3>
-                        <p>Получите доступ к 8 проверенным рецептам контрактов с окупаемостью от +5% до +25%.</p>
+                        <p>Живые цены, лучшие предметы и арбитражные связки для трейдеров.</p>
                         <input type="text" id="pro-key-contract" placeholder="Введите PRO-ключ" style="width: 100%; margin-bottom: 10px; text-align: center;">
                         <button class="btn" onclick="unlockPro()">Получить PRO-доступ</button>
                     </div>
@@ -157,12 +162,12 @@
             <h2 style="font-size: 22px; margin-bottom: 20px; color: #fff;">Преимущества PRO-подписки</h2>
             <div class="pro-features">
                 <div class="feature-card">
-                    <h4>📊 Готовые рецепты</h4>
-                    <p>Не нужно считать вручную. Мы даем проверенные комбинации скинов, которые математически выгодны.</p>
+                    <h4>📊 Живые цены</h4>
+                    <p>Актуальные цены Steam и маркетов по каталогу предметов — обновляются автоматически.</p>
                 </div>
                 <div class="feature-card">
                     <h4>⚡ Живые связки</h4>
-                    <p>Ежедневно обновляемая база арбитражных лотов с маркетов для выгодного пополнения Steam.</p>
+                    <p>Регулярно обновляемая база предметов для выгодного пополнения Steam.</p>
                 </div>
                 <div class="feature-card">
                     <h4>🛡️ Безопасность</h4>
@@ -180,27 +185,25 @@
     </footer>
 
     <script>
-        let contractsData = [
-            { rarity: 'milspec', name: 'Kilowatt Case (10x)', inputFloat: 0.05, cost: 4.50, outcomes: 'USP-S | Jawbreaker (16%), M4A1-S | Black Lotus (16%)', ev: 5.80 },
-            { rarity: 'restricted', name: 'Revolution Case (10x)', inputFloat: 0.10, cost: 12.00, outcomes: 'AWP | Duality (25%), AK-47 | Head Shot (25%)', ev: 14.50 },
-            { rarity: 'milspec', name: 'Dreams & Nightmares (10x)', inputFloat: 0.02, cost: 6.20, outcomes: 'MP5-SD | Necro Jr. (20%), Dual Berettas | Melondrama (20%)', ev: 7.40 },
-            { rarity: 'classified', name: 'Recoil Case (10x)', inputFloat: 0.15, cost: 45.00, outcomes: 'USP-S | Printstream (50%), AWP | Chromatic Aberration (50%)', ev: 52.00 },
-            { rarity: 'covert', name: 'Fracture Case (10x)', inputFloat: 0.08, cost: 85.00, outcomes: 'AK-47 | Legion of Anubis (100%)', ev: 98.00 },
-            { rarity: 'restricted', name: 'Kilowatt Case (10x)', inputFloat: 0.12, cost: 18.50, outcomes: 'M4A1-S | Black Lotus (50%), USP-S | Jawbreaker (50%)', ev: 22.00 },
-            { rarity: 'classified', name: 'Revolution Case (10x)', inputFloat: 0.20, cost: 60.00, outcomes: 'AK-47 | Head Shot (100%)', ev: 68.00 },
-            { rarity: 'covert', name: 'Dreams & Nightmares (10x)', inputFloat: 0.05, cost: 120.00, outcomes: 'MP9 | Starlight Protector (100%)', ev: 135.00 }
-        ];
+        // Данные подтягиваются с сервера: живые цены каталога (Steam + маркет).
+        let contractsData = [];
+        let arbData = [];
+        let customArb = [];
+        let liveUpdated = null;
 
-        let arbData = [
-            { name: 'AK-47 | Slate (FT)', buy: 12.50, sell: 18.00 },
-            { name: 'AWP | Atheris (MW)', buy: 8.20, sell: 12.50 },
-            { name: 'M4A1-S | Night Terror (FN)', buy: 15.00, sell: 22.00 },
-            { name: 'Desert Eagle | Light Rail (FT)', buy: 5.50, sell: 8.00 },
-            { name: 'USP-S | Ticket to Hell (MW)', buy: 9.00, sell: 13.50 },
-            { name: 'Glock-18 | Winterized (FN)', buy: 4.50, sell: 6.80 },
-            { name: 'MP9 | Hydra (MW)', buy: 3.00, sell: 4.80 },
-            { name: 'FAMAS | Mecha Industries (FT)', buy: 7.50, sell: 11.00 }
-        ];
+        function esc(s) {
+            return String(s == null ? "" : s)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function fmtUpdated(ts) {
+            if (!ts) return "цены ещё не обновлялись с ноутбука (показаны данные каталога)";
+            return "обновлено: " + new Date(ts).toLocaleString("ru-RU");
+        }
 
         // Проверка статуса и скрытие/показ оверлеев
         function isProActive() {
@@ -232,7 +235,7 @@
             if (res && (res.ok || res.valid)) {
                 localStorage.setItem('valvehub_pro_unlocked', 'true'); // совместимость
                 checkProStatus();
-                renderContracts(document.querySelector('#contract-filters .chip.active').dataset.filter);
+                renderContracts();
                 renderArb();
                 alert('✅ PRO-доступ успешно активирован!');
             } else {
@@ -251,61 +254,70 @@
             alert('PRO-доступ сброшен.');
         });
 
-        // Отрисовка контрактов
-        function renderContracts(filter = 'all') {
+        // Отрисовка списка живых цен
+        function renderContracts() {
             const tbody = document.getElementById('contract-tbody');
             tbody.innerHTML = '';
-            const budget = parseFloat(document.getElementById('craft-budget').value) || 100;
             const isPro = isProActive();
+            const q = (document.getElementById('scan-search').value || '').trim().toLowerCase();
+            const sort = document.getElementById('scan-sort').value || 'bonus';
 
-            contractsData.forEach((c) => {
-                if (filter !== 'all' && c.rarity !== filter) return;
-                
-                const isAffordable = budget >= c.cost;
-                const costStyle = isAffordable ? 'color: var(--text-main);' : 'color: var(--red); text-decoration: line-through;';
-                const profit = c.ev - c.cost;
-                const roi = (profit / c.cost) * 100;
-                
+            let rows = contractsData.filter(c => !q || String(c.name).toLowerCase().includes(q));
+            if (sort === 'steam_desc') rows.sort((a, b) => b.steam_usd - a.steam_usd);
+            else if (sort === 'steam_asc') rows.sort((a, b) => a.steam_usd - b.steam_usd);
+            else if (sort === 'name') rows.sort((a, b) => a.name.localeCompare(b.name));
+            else rows.sort((a, b) => (b.bonus_pct || 0) - (a.bonus_pct || 0));
+
+            if (!rows.length) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:16px;">Ничего не найдено — попробуй другой запрос.</td></tr>';
+            }
+
+            rows.forEach((c) => {
                 const tr = document.createElement('tr');
-                // Применяем blur, если это не PRO и строка >= 3
-                // Но проще: если не PRO, мы просто скрываем оверлеем, а сами строки делаем blur
+                const bonus = Number(c.bonus_pct || 0);
+                const live = c.live !== false;
+                const mark = live ? "" : "≈";
+                const tip = live ? "" : ' title="ориентировочная цена (ещё не обновлена с ноутбука)"';
                 tr.innerHTML = `
-                    <td style="font-weight: 600;">${c.name}<br><small style="color: var(--text-muted);">Float ≤ ${c.inputFloat}</small></td>
-                    <td style="${costStyle}">${c.cost.toFixed(2)} $</td>
-                    <td style="font-size: 11px; color: var(--text-muted);">${c.outcomes}</td>
-                    <td>${c.ev.toFixed(2)} $</td>
-                    <td><span class="profit-green">+${profit.toFixed(2)} $</span><br><span class="roi-badge">+${roi.toFixed(1)}%</span></td>
-                    <td><a href="cs2-tradeup.html?float=${c.inputFloat}" class="btn btn-sm">В калькулятор</a></td>
+                    <td style="font-weight: 600;">${esc(c.name)}</td>
+                    <td${tip}>${mark}$${Number(c.market_usd).toFixed(2)}</td>
+                    <td${tip}>${mark}$${Number(c.steam_usd).toFixed(2)}</td>
+                    <td${tip}>${mark}$${Number(c.net_steam_usd).toFixed(2)}</td>
+                    <td><span class="roi-badge">${bonus >= 0 ? '+' : ''}${bonus.toFixed(1)}%</span></td>
                 `;
                 tbody.appendChild(tr);
             });
 
-            // Накладываем blur, если не PRO
-            if (!isPro) {
-                const rows = tbody.querySelectorAll('tr');
-                rows.forEach((row, i) => {
-                    if (i >= 2) row.style.filter = 'blur(5px)';
-                });
-            } else {
-                // Если PRO, на всякий случай убираем blur
-                const rows = tbody.querySelectorAll('tr');
-                rows.forEach(row => row.style.filter = 'none');
-            }
+            const r = tbody.querySelectorAll('tr');
+            if (!isPro) r.forEach((row, i) => { if (i >= 2) row.style.filter = 'blur(5px)'; });
+            else r.forEach(row => { row.style.filter = 'none'; });
         }
 
-        document.querySelectorAll('#contract-filters .chip').forEach(chip => {
-            chip.addEventListener('click', () => {
-                document.querySelectorAll('#contract-filters .chip').forEach(c => c.classList.remove('active'));
-                chip.classList.add('active');
-                renderContracts(chip.dataset.filter);
-            });
-        });
+        async function loadLive(force) {
+            const info = document.getElementById('catalog-updated');
+            if (info && force) info.textContent = "⏳ Обновляю цены...";
+            let data = null;
+            if (window.VH && window.VH.getCatalog) data = await window.VH.getCatalog("cs2", force);
+            if (!data || !Array.isArray(data.items)) {
+                if (info) info.textContent = "⚠️ Не удалось загрузить каталог. Попробуй обновить страницу.";
+                return;
+            }
+            liveUpdated = data.updated || null;
+            const items = data.items.filter(i => i.steam_usd > 0 && i.market_usd > 0);
+            items.sort((a, b) => (b.bonus_pct || 0) - (a.bonus_pct || 0));
+            contractsData = items;
+            arbData = items.slice();
+            const liveCount = items.filter(i => i.live !== false).length;
+            if (info) info.textContent = "✅ " + items.length + " предметов (живых цен: " + liveCount + ") · " + fmtUpdated(liveUpdated) + " · ≈ — ориентировочно";
+            renderContracts();
+            renderArb();
+        }
 
-        document.getElementById('btn-recalc-crafts').addEventListener('click', () => {
-            renderContracts(document.querySelector('#contract-filters .chip.active').dataset.filter);
-        });
+        document.getElementById('scan-search').addEventListener('input', renderContracts);
+        document.getElementById('scan-sort').addEventListener('change', renderContracts);
+        document.getElementById('btn-refresh-catalog').addEventListener('click', () => loadLive(true));
 
-        // Отрисовка арбитража
+        // Отрисовка арбитража (живые цены каталога + ручные связки)
         function renderArb() {
             const tbody = document.getElementById('arb-tbody');
             tbody.innerHTML = '';
@@ -313,37 +325,44 @@
             const minProfitPct = parseFloat(document.getElementById('arb-min-profit').value) || 15;
             const isPro = isProActive();
 
-            arbData.forEach((a) => {
-                const steamNet = a.sell * 0.8695;
-                const profitPerItem = steamNet - a.buy;
-                const profitPct = (profitPerItem / a.buy) * 100;
-                const isGood = profitPct >= minProfitPct;
-                const rowStyle = isGood ? '' : 'opacity: 0.5;';
-                const itemsCount = Math.floor(budget / a.buy);
+            const rows = [...arbData, ...customArb];
+            let shown = 0;
+
+            rows.forEach((a) => {
+                const buy = Number(a.market_usd != null ? a.market_usd : a.buy);
+                const sell = Number(a.steam_usd != null ? a.steam_usd : a.sell);
+                if (!(buy > 0) || !(sell > 0)) return;
+                const steamNet = a.net_steam_usd != null ? a.net_steam_usd : sell * 0.8695;
+                const profitPerItem = steamNet - buy;
+                const profitPct = (profitPerItem / buy) * 100;
+                if (profitPct < minProfitPct) return;
+
+                const itemsCount = Math.floor(budget / buy);
                 const totalProfit = itemsCount * profitPerItem;
+                shown++;
 
                 const tr = document.createElement('tr');
-                tr.style = rowStyle;
                 tr.innerHTML = `
-                    <td style="font-weight: 600;">${a.name}</td>
-                    <td>${a.buy.toFixed(2)} $</td>
-                    <td>${a.sell.toFixed(2)} $</td>
-                    <td>${steamNet.toFixed(2)} $</td>
+                    <td style="font-weight: 600;">${esc(a.name)}</td>
+                    <td>$${buy.toFixed(2)}</td>
+                    <td>$${sell.toFixed(2)}</td>
+                    <td>$${steamNet.toFixed(2)}</td>
                     <td>${itemsCount} шт.</td>
-                    <td><span class="profit-green">+${totalProfit.toFixed(2)} $</span><br><span class="roi-badge">+${profitPct.toFixed(1)}%</span></td>
+                    <td><span class="profit-green">+$${totalProfit.toFixed(2)}</span><br><span class="roi-badge">+${profitPct.toFixed(1)}%</span></td>
                 `;
                 tbody.appendChild(tr);
             });
 
-            // Накладываем blur, если не PRO
+            if (!shown) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:16px;">Нет предметов под этот фильтр — снизь «минимальный профит» или обнови цены.</td></tr>';
+            }
+
             if (!isPro) {
-                const rows = tbody.querySelectorAll('tr');
-                rows.forEach((row, i) => {
-                    if (i >= 2) row.style.filter = 'blur(5px)';
-                });
+                const r = tbody.querySelectorAll('tr');
+                r.forEach((row, i) => { if (i >= 2) row.style.filter = 'blur(5px)'; });
             } else {
-                const rows = tbody.querySelectorAll('tr');
-                rows.forEach(row => row.style.filter = 'none');
+                const r = tbody.querySelectorAll('tr');
+                r.forEach(row => { row.style.filter = 'none'; });
             }
         }
 
@@ -359,7 +378,7 @@
             const sell = parseFloat(prompt('Цена продажи в Steam ($):'));
             if (isNaN(sell) || sell <= 0) return;
 
-            arbData.push({ name, buy, sell });
+            customArb.push({ name, buy, sell });
             renderArb();
         });
 
@@ -367,6 +386,7 @@
             checkProStatus();
             renderContracts();
             renderArb();
+            loadLive();
         };
     </script>
     

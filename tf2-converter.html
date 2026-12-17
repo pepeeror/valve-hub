@@ -43,6 +43,10 @@
                     <input type="number" id="rate-key-byn" value="5.90" step="0.01">
                 </div>
             </div>
+            <div style="margin-top:12px;">
+                <button type="button" id="btn-live-key" class="btn" style="width:auto;">⚡ Взять живой курс ключа из Steam</button>
+                <div id="live-key-note" style="font-size:12px;color:var(--text-muted);margin-top:6px;"></div>
+            </div>
         </section>
 
         <section class="calculator-section">
@@ -181,6 +185,41 @@
             ['rate-key-ref', 'rate-key-usd', 'rate-key-rub', 'rate-key-byn'].forEach(id => {
                 document.getElementById(id).addEventListener('input', updateRates);
             });
+
+            // --- Живой курс ключа из каталога ---
+            (function initLiveKey() {
+                const btn = document.getElementById('btn-live-key');
+                const note = document.getElementById('live-key-note');
+                if (!btn || !note) return;
+                btn.addEventListener('click', async () => {
+                    note.textContent = 'Загружаю живые цены...';
+                    let data = null;
+                    if (window.VH && window.VH.getCatalog) data = await window.VH.getCatalog('tf2', true);
+                    const key = data && Array.isArray(data.items)
+                        ? data.items.find(i => i.name === 'Mann Co. Supply Crate Key')
+                        : null;
+                    if (!key || !(key.steam_usd > 0)) {
+                        note.textContent = '⚠️ Не удалось получить цену ключа из каталога.';
+                        return;
+                    }
+                    let rRUB = 98.5, rBYN = 3.28;
+                    try {
+                        const api = (window.VH && window.VH.api) || 'https://valvehub-api.pepeeror.workers.dev';
+                        const pr = await fetch(api + '/api/prices');
+                        const pd = await pr.json();
+                        if (pd && pd.rates) {
+                            rRUB = pd.rates.RUB || rRUB;
+                            rBYN = pd.rates.BYN || rBYN;
+                        }
+                    } catch (e) {}
+                    document.getElementById('rate-key-usd').value = Number(key.steam_usd).toFixed(2);
+                    document.getElementById('rate-key-rub').value = (key.steam_usd * rRUB).toFixed(2);
+                    document.getElementById('rate-key-byn').value = (key.steam_usd * rBYN).toFixed(2);
+                    updateRates();
+                    note.textContent = '✅ Живой курс ключа: $' + Number(key.steam_usd).toFixed(2) +
+                        (data.updated ? ' · обновлено ' + new Date(data.updated).toLocaleString('ru-RU') : '');
+                });
+            })();
 
             convert('in-keys');
         };

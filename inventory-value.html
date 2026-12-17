@@ -240,22 +240,22 @@
 
         async function searchMarket(q) {
             const box = document.getElementById("live-search-box");
-            box.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">⏳ Ищем в базе Steam Market...</span>';
+            box.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">⏳ Ищем...</span>';
             try {
-                const r = await fetch(API_BASE + "/api/market-catalog?appid=" + currentApp + "&q=" + encodeURIComponent(q));
-                if (!r.ok) throw new Error("HTTP " + r.status);
+                // FIX: /api/market-catalog заблокирован Steam с Cloudflare — используем рабочий /api/steam-search (каталог + живые цены).
+                const r = await fetch(API_BASE + "/api/steam-search?appid=" + currentApp + "&q=" + encodeURIComponent(q));
                 const d = await r.json();
-                if (!d || !Array.isArray(d.items) || !d.items.length) {
-                    box.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">Совпадений не найдено — введите название на английском или добавьте цену вручную.</span>';
+                if (!d || !d.ok || !Array.isArray(d.items) || !d.items.length) {
+                    box.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">' + esc((d && d.error) || "Совпадений не найдено — введите название на английском или добавьте цену вручную.") + '</span>';
                     return;
                 }
-                // FIX: вместо опасной склейки onclick — делегирование через data-атрибуты.
                 box.innerHTML = d.items.slice(0, 10).map(it => {
+                    const price = it.price != null ? it.price : (it.steam_usd != null ? it.steam_usd : 0);
                     const icon = it.icon ? '<img src="' + esc(it.icon) + '" alt="">' : '';
-                    return '<button type="button" class="sr-chip" data-name="' + esc(it.name) + '" data-price="' + Number(it.price).toFixed(2) + '">' +
+                    return '<button type="button" class="sr-chip" data-name="' + esc(it.name) + '" data-price="' + Number(price).toFixed(2) + '">' +
                         icon +
                         '<span>+ ' + esc(it.name) + '</span>' +
-                        '<b style="color:var(--green);">$' + Number(it.price).toFixed(2) + '</b>' +
+                        '<b style="color:var(--green);">$' + Number(price).toFixed(2) + '</b>' +
                     '</button>';
                 }).join("");
             } catch (e) {

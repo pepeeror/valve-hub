@@ -110,9 +110,9 @@ const CATALOG = [
   { game: "tf2", name: "Earbuds", market_usd: 18, steam_usd: 24, tag: "РЕДКОСТЬ" },
   { game: "tf2", name: "Bill's Hat", market_usd: 9, steam_usd: 13, tag: "РЕДКОСТЬ" },
   { game: "tf2", name: "Max's Severed Head", market_usd: 35, steam_usd: 45, tag: "РЕДКОСТЬ" },
-  { game: "tf2", name: "Australium Ambassador", market_usd: 25, steam_usd: 35, tag: "AUSTRALIUM" },
-  { game: "tf2", name: "Australium Scattergun", market_usd: 40, steam_usd: 55, tag: "AUSTRALIUM" },
-  { game: "tf2", name: "Australium Minigun", market_usd: 30, steam_usd: 42, tag: "AUSTRALIUM" },
+  { game: "tf2", name: "Strange Australium Ambassador", market_usd: 20.08, steam_usd: 27.89, tag: "AUSTRALIUM" },
+  { game: "tf2", name: "Strange Australium Scattergun", market_usd: 66.42, steam_usd: 92.25, tag: "AUSTRALIUM" },
+  { game: "tf2", name: "Strange Australium Minigun", market_usd: 34.67, steam_usd: 48.15, tag: "AUSTRALIUM" },
   { game: "tf2", name: "Taunt: The Schadenfreude", market_usd: 2.5, steam_usd: 3.8, tag: "ТАУНТ" },
   { game: "tf2", name: "Taunt: Kazotsky Kick", market_usd: 5, steam_usd: 8, tag: "ТАУНТ" },
   { game: "tf2", name: "Taunt: Conga", market_usd: 4, steam_usd: 6, tag: "ТАУНТ" },
@@ -134,6 +134,15 @@ async function loadPrices(env) {
     if (saved && saved.prices) return saved.prices;
   } catch (e) {}
   return null;
+}
+
+// То же, но вместе с временем обновления (для надписи «цены обновлены …»).
+async function loadPricesMeta(env) {
+  try {
+    const saved = await env.VALVEHUB_DB.get("catalog_prices", { type: "json" });
+    if (saved && saved.prices) return { prices: saved.prices, ts: saved.ts || null };
+  } catch (e) {}
+  return { prices: null, ts: null };
 }
 
 // Проверяет секрет ноутбука: либо отдельный LAPTOP_SECRET, либо ADMIN_SECRET.
@@ -200,9 +209,9 @@ export default {
       // Подставляем живые цены, если ноутбук их уже прислал.
       const live = await loadPrices(env);
       const enriched = arcanas.map(item => {
-        let it = item;
+        let it = { ...item, live: false };
         if (live && live[item.name] && live[item.name] > 0) {
-          it = { ...item, steam_usd: live[item.name], market_usd: +(live[item.name] * 0.72).toFixed(2) };
+          it = { ...item, steam_usd: live[item.name], market_usd: +(live[item.name] * 0.72).toFixed(2), live: true };
         }
         return enrichItem(it);
       });
@@ -222,19 +231,20 @@ export default {
         );
       }
       // Если ноутбук прислал живые цены — подставляем их вместо статичных.
-      const live = await loadPrices(env);
-      let priced = list.slice(0, 100);
+      const meta = await loadPricesMeta(env);
+      const live = meta.prices;
+      let priced = list.slice(0, 100).map(c => ({ ...c, live: false }));
       if (live) {
         priced = priced.map(c => {
           const p = live[c.name];
           if (p && p > 0) {
-            return { ...c, steam_usd: p, market_usd: +(p * 0.72).toFixed(2) };
+            return { ...c, steam_usd: p, market_usd: +(p * 0.72).toFixed(2), live: true };
           }
           return c;
         });
       }
       const items = priced.map(enrichItem);
-      return jsonResponse({ ok: true, count: items.length, items });
+      return jsonResponse({ ok: true, count: items.length, items, updated: meta.ts });
     }
 
     // 1.5. Общая база цен и курсов валют (/api/prices)
@@ -529,6 +539,27 @@ export default {
         if (body.action === "save_arcanas" && Array.isArray(body.items) && env.VALVEHUB_DB) {
           await env.VALVEHUB_DB.put("dota_arcanas", JSON.stringify(body.items));
           return jsonResponse({ ok: true, count: body.items.length });
+        }
+        if (body.action === "list_keys" && env.VALVEHUB_DB) {
+          const list = await env.VALVEHUB_DB.list({ prefix: "pro_key:", limit: 200 });
+          const keys = [];
+          for (const k of list.keys) {
+            const rec = await env.VALVEHUB_DB.get(k.name, { type: "json" });
+            keys.push({
+              key: k.name.replace("pro_key:", ""),
+              active: !!(rec && rec.active),
+              plan: (rec && rec.plan) || "PRO",
+              created: (rec && rec.created) || null
+            });
+          }
+          keys.sort((a, b) => (b.created || 0) - (a.created || 0));
+          return jsonResponse({ ok: true, count: keys.length, keys });
+        }
+        if (body.action === "delete_key" && env.VALVEHUB_DB) {
+          const key = (body.key || "").trim().toUpperCase();
+          if (!key) return jsonResponse({ ok: false, error: "Нет ключа" }, 400);
+          await env.VALVEHUB_DB.delete(`pro_key:${key}`);
+          return jsonResponse({ ok: true });
         }
         return jsonResponse({ ok: false, error: "Неизвестное действие" }, 400);
       } catch (e) {
