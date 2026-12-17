@@ -144,11 +144,11 @@
     .status-msg { color: var(--muted); padding: 18px; text-align: center; background: var(--card); border-radius: 12px; border: 1px solid var(--border); }
     /* PRO-замок Dota-сканера */
     .pro-lock-overlay {
-      position: absolute; inset: 0;
-      background: rgba(11, 14, 20, 0.82);
+      position: fixed; inset: 0;
+      background: rgba(11, 14, 20, 0.86);
       backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
       display: flex; align-items: center; justify-content: center;
-      z-index: 20; border-radius: 14px; padding: 20px;
+      z-index: 1000; padding: 20px; overflow-y: auto;
     }
     .pro-lock-content {
       background: var(--card); border: 1px solid var(--accent); border-radius: 14px;
