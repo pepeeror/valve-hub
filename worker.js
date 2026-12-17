@@ -170,7 +170,7 @@ function marketFor(market, name) {
   if (m == null) return null;
   const usd = Number(m.usd != null ? m.usd : m);
   if (!(usd > 0)) return null;
-  return { usd: +usd.toFixed(2), qty: Number(m.qty) || 0 };
+  return { usd: +usd.toFixed(2), qty: Number(m.qty) || 0, src: (m && m.src) || null };
 }
 
 // Проверяет секрет ноутбука: либо отдельный LAPTOP_SECRET, либо ADMIN_SECRET.
@@ -189,7 +189,7 @@ function finalizePriceItem(item, market) {
   let marketUsd = +(s * 0.72).toFixed(2);
   let source = null;
   const mm = marketFor(market, item.name);
-  if (mm) { marketUsd = mm.usd; source = market.source || "skinport"; }
+  if (mm) { marketUsd = mm.usd; source = mm.src || market.source || "skinport"; }
   const net = +(s * 0.87).toFixed(2);
   const bonus = marketUsd > 0 ? +(((net - marketUsd) / marketUsd) * 100).toFixed(1) : 0;
   return {
@@ -291,7 +291,7 @@ export default {
           it = { ...item, steam_usd: live[item.name], market_usd: +(live[item.name] * 0.72).toFixed(2), live: true, listings: v != null ? v : null };
         }
         const mm = marketFor(market, item.name);
-        if (mm) it = { ...it, market_usd: mm.usd, market_source: market.source || "skinport", market_qty: mm.qty };
+        if (mm) it = { ...it, market_usd: mm.usd, market_source: mm.src || market.source || "skinport", market_qty: mm.qty };
         return enrichItem(it);
       });
       return jsonResponse({ ok: true, count: enriched.length, items: enriched, market_updated: market ? market.updated : null });
@@ -329,7 +329,7 @@ export default {
       if (market) {
         priced = priced.map(c => {
           const mm = marketFor(market, c.name);
-          return mm ? { ...c, market_usd: mm.usd, market_source: market.source || "skinport", market_qty: mm.qty } : c;
+          return mm ? { ...c, market_usd: mm.usd, market_source: mm.src || market.source || "skinport", market_qty: mm.qty } : c;
         });
       }
       const items = priced.map(enrichItem);
@@ -426,7 +426,7 @@ export default {
               isLive = true;
             }
             const mm = marketFor(market, c.name);
-            if (mm) item = { ...item, market_usd: mm.usd, market_source: market.source || "skinport", market_qty: mm.qty };
+            if (mm) item = { ...item, market_usd: mm.usd, market_source: mm.src || market.source || "skinport", market_qty: mm.qty };
             else if (isLive) item = { ...item, market_usd: +(live[c.name] * 0.72).toFixed(2) };
             return { ...enrichItem(item), appid, listings, live: isLive };
           });

@@ -109,7 +109,7 @@
         <section class="calculator-section" id="collection-tradeup">
             <h2 class="calc-title">🧪 Контракт по коллекциям — точные шансы</h2>
             <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 12px;">
-                Собери 10 скинов одной редкости (можно из разных коллекций). Покажем все возможные исходы, точные шансы и EV по реальным ценам Skinport. Шанс исхода = доля скинов его коллекции среди входов, делённая на число исходов этой коллекции.
+                Собери 10 скинов одной редкости (можно из разных коллекций) — покажем все исходы, точные шансы и EV. Для <b>Covert</b> — особый контракт: <b>5 скинов → нож или перчатки</b> из коллекции одного из входов. Шанс исхода = доля скинов его коллекции среди входов, делённая на число исходов этой коллекции.
             </p>
 
             <div class="form-row">
@@ -132,7 +132,7 @@
                     <input type="number" id="tu-avg-float" value="0.15" min="0" max="1" step="0.0001">
                 </div>
                 <div class="form-group">
-                    <label for="tu-cost">Стоимость 10 входов, $ <span style="opacity:.6;">(авто — по минимальным ценам Skinport, можно править)</span></label>
+                    <label for="tu-cost">Стоимость входов, $ <span style="opacity:.6;">(авто — по минимальным ценам Skinport, можно править)</span></label>
                     <input type="number" id="tu-cost" min="0" step="0.01" placeholder="авто">
                 </div>
             </div>
@@ -142,7 +142,7 @@
             <div id="tu-status" class="tu-status"></div>
             <div id="tu-result"></div>
             <div style="font-size: 11px; color: var(--text-muted); margin-top: 8px;">
-                Float исхода считается как: средний float входов × (max − min исхода) + min исхода. Входы — оружие; контракты на ножи не поддерживаются. Данные коллекций: ByMykel/CSGO-API.
+                Float исхода считается как: средний float входов × (max − min исхода) + min исхода. Для Covert-контракта: 5 обычных Covert → нож или перчатки из коллекции одного из входов (фазы Doppler не учитываются; StatTrak-контракты не поддерживаются). Данные коллекций: ByMykel/CSGO-API.
             </div>
         </section>
 
@@ -552,7 +552,7 @@
             function tuInit() {
                 const rar = document.getElementById("tu-rarity");
                 if (!rar) return;
-                rar.innerHTML = TU.rarities.slice(0, -1).map((n, i) => '<option value="' + i + '">' + escHtml(n) + "</option>").join("");
+                rar.innerHTML = TU.rarities.map((n, i) => '<option value="' + i + '">' + escHtml(n) + (i === TU.rarities.length - 1 ? " → нож / перчатки" : "") + "</option>").join("");
                 rar.value = "2";
                 rar.addEventListener("change", tuOnRarity);
                 document.getElementById("tu-collection").addEventListener("change", tuRenderSkins);
@@ -570,13 +570,18 @@
             }
 
             function tuRarity() { return parseInt(document.getElementById("tu-rarity").value, 10) || 0; }
+            function tuIsCovert() { return tuRarity() === TU.rarities.length - 1; }
+            function tuNeed() { return tuIsCovert() ? 5 : 10; }
 
             function tuOnRarity() {
                 tuPicked = {};
                 const r = tuRarity();
                 const opts = [];
                 TU.collections.forEach((c, i) => {
-                    if ((c.tiers[r] || []).length && (c.tiers[r + 1] || []).length) opts.push('<option value="' + i + '">' + escHtml(c.name) + "</option>");
+                    const ok = tuIsCovert()
+                        ? ((c.tiers[r] || []).length && (c.rares || []).length)
+                        : ((c.tiers[r] || []).length && (c.tiers[r + 1] || []).length);
+                    if (ok) opts.push('<option value="' + i + '">' + escHtml(c.name) + "</option>");
                 });
                 const sel = document.getElementById("tu-collection");
                 sel.innerHTML = opts.join("") || '<option value="">— нет коллекций —</option>';
@@ -599,7 +604,7 @@
             function tuOnAddSkin(e) {
                 const btn = e.target.closest("[data-tu-add]");
                 if (!btn) return;
-                if (tuTotal() >= 10) { document.getElementById("tu-status").textContent = "Уже 10 скинов — больше не нужно."; return; }
+                if (tuTotal() >= tuNeed()) { document.getElementById("tu-status").textContent = "Уже " + tuNeed() + " скинов — больше не нужно."; return; }
                 const ci = parseInt(document.getElementById("tu-collection").value, 10);
                 const key = ci + "|" + btn.getAttribute("data-tu-add");
                 tuPicked[key] = (tuPicked[key] || 0) + 1;
@@ -623,7 +628,7 @@
                     box.innerHTML = "Пока пусто — жми на скины выше, чтобы добавить их в контракт.";
                     return;
                 }
-                box.innerHTML = '<div style="width:100%;color:var(--text-muted);">Скинов: <b style="color:#fff;">' + tuTotal() + ' / 10</b></div>' +
+                box.innerHTML = '<div style="width:100%;color:var(--text-muted);">Скинов: <b style="color:#fff;">' + tuTotal() + ' / ' + tuNeed() + '</b>' + (tuIsCovert() ? " · Covert → нож / перчатки" : "") + '</div>' +
                     entries.map(([key, cnt]) => {
                         const name = key.split("|").slice(1).join("|");
                         return '<span class="tu-chip">' + escHtml(name) + " ×" + cnt +
@@ -657,7 +662,8 @@
                 const resBox = document.getElementById("tu-result");
                 const total = tuTotal();
                 const r = tuRarity();
-                if (total !== 10) { st.textContent = "Нужно ровно 10 скинов, сейчас " + total + "."; return; }
+                const need = tuNeed();
+                if (total !== need) { st.textContent = "Нужно ровно " + need + " скинов, сейчас " + total + "."; return; }
                 const avg = parseFloat(document.getElementById("tu-avg-float").value);
                 if (!(avg >= 0 && avg <= 1)) { st.textContent = "Средний float должен быть от 0 до 1."; return; }
                 st.textContent = "⏳ Считаю шансы и цены Skinport...";
@@ -670,7 +676,7 @@
                 const outcomes = [];
                 for (const ci of Object.keys(byCol)) {
                     const col = TU.collections[parseInt(ci, 10)];
-                    const next = col.tiers[r + 1] || [];
+                    const next = tuIsCovert() ? (col.rares || []) : (col.tiers[r + 1] || []);
                     const share = byCol[ci] / total;
                     for (const it of next) {
                         const mn = it[1], mx = it[2];
@@ -747,7 +753,7 @@
                     (unknownInputs ? "⚠️ Цена " + unknownInputs + " вида(ов) входов не найдена — стоимость входов неполная. " : "") +
                     'Цены Skinport: ' + (got.updated ? new Date(got.updated).toLocaleString("ru-RU") : "нет данных (ноутбук ещё не присылал)") + ". EV — оценка: цена Skinport × 0,87 (после комиссии Steam).</div>";
 
-                st.textContent = "✅ Готово: " + outcomes.length + " возможных исходов.";
+                st.textContent = "✅ Готово: " + outcomes.length + " возможных исходов." + (tuIsCovert() ? " (5 Covert → нож/перчатки; фазы Doppler не учитываются)" : "");
             }
 
             tuInit();
