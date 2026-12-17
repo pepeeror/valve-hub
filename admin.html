@@ -82,6 +82,25 @@
             </div>
         </section>
 
+        <!-- График посещаемости -->
+        <section class="calculator-section" id="stats-section" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+                <h2 class="calc-title" style="margin: 0;">📈 График посещаемости</h2>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <button type="button" class="btn stats-range" data-days="7" style="width: auto; padding: 6px 12px; font-size: 12px;">7д</button>
+                    <button type="button" class="btn stats-range" data-days="30" style="width: auto; padding: 6px 12px; font-size: 12px;">30д</button>
+                    <button type="button" class="btn stats-range" data-days="90" style="width: auto; padding: 6px 12px; font-size: 12px;">90д</button>
+                    <button type="button" id="btn-refresh-stats" class="btn" style="width: auto; padding: 6px 12px; font-size: 12px;">🔄</button>
+                </div>
+            </div>
+            <div id="stats-summary" style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;">Загружаю статистику...</div>
+            <div style="background: #0a0e15; border: 1px solid var(--border); border-radius: 12px; padding: 12px; position: relative;">
+                <canvas id="visits-chart" style="width: 100%; height: 260px; display: block;"></canvas>
+                <div id="stats-tooltip" style="display: none; position: absolute; pointer-events: none; background: #111827; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12px; color: #fff; white-space: nowrap; transform: translate(-50%, -100%); z-index: 5;"></div>
+            </div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 8px;">Считается каждая загрузка страницы сайта. Часовой пояс — Минск. Админка не учитывается.</div>
+        </section>
+
         <!-- Витрина аркан -->
         <section class="calculator-section" id="arcanas-section" style="display: none;">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
@@ -119,6 +138,10 @@
         const API_BASE = ["https:/", "valvehub-api.pepeeror.workers.dev"].join("/");
         let adminSecret = sessionStorage.getItem("vh_admin_secret") || "";
         let arcanas = [];
+        let statsSeries = [];
+        let statsDays = 30;
+        let statsHover = -1;
+        let statsPts = [];
 
         function esc(s) {
             return String(s == null ? "" : s)
@@ -170,8 +193,176 @@
             setStatus("admin-status", "✅ Вход выполнен", "var(--green)");
             document.getElementById("keys-section").style.display = "";
             document.getElementById("arcanas-section").style.display = "";
+            document.getElementById("stats-section").style.display = "";
             showKeys(res.keys || []);
             loadArcanas();
+            loadStats(statsDays);
+        }
+
+        // ---------- График посещаемости ----------
+        function fmtDay(d) {
+            const parts = String(d || "").split("-");
+            return parts.length === 3 ? parts[2] + "." + parts[1] : d;
+        }
+
+        function niceMax(v) {
+            if (!(v > 0)) return 5;
+            const p = Math.pow(10, Math.floor(Math.log10(v)));
+            const n = v / p;
+            const f = n <= 1 ? 1 : n <= 2 ? 2 : n <= 3 ? 3 : n <= 5 ? 5 : 10;
+            return f * p;
+        }
+
+        async function loadStats(days) {
+            statsDays = days || 30;
+            document.querySelectorAll(".stats-range").forEach(b => {
+                const on = parseInt(b.getAttribute("data-days"), 10) === statsDays;
+                b.style.borderColor = on ? "rgba(16,185,129,0.7)" : "";
+                b.style.color = on ? "var(--green)" : "";
+                b.style.background = on ? "rgba(16,185,129,0.12)" : "";
+            });
+            document.getElementById("stats-summary").textContent = "Загружаю статистику...";
+            const res = await adminCall({ action: "get_stats", days: statsDays });
+            if (!res.ok) {
+                document.getElementById("stats-summary").textContent = "⚠️ " + (res.error || "Не удалось загрузить статистику");
+                statsSeries = [];
+                drawStatsChart();
+                return;
+            }
+            statsSeries = res.series || [];
+            const today = res.today || 0;
+            document.getElementById("stats-summary").innerHTML = "За " + statsDays + " дн.: <b style=\"color:#fff;\">" + (res.total || 0) + "</b> просмотров · сегодня: <b style=\"color:var(--green);\">" + today + "</b>";
+            statsHover = -1;
+            drawStatsChart();
+        }
+
+        function drawStatsChart() {
+            const canvas = document.getElementById("visits-chart");
+            if (!canvas) return;
+            const rect = canvas.getBoundingClientRect();
+            const w = Math.max(320, Math.round(rect.width || (canvas.parentElement && canvas.parentElement.clientWidth) || 700));
+            const h = 260;
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.round(w * dpr);
+            canvas.height = Math.round(h * dpr);
+            const ctx = canvas.getContext("2d");
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, w, h);
+
+            const data = statsSeries;
+            const padL = 46, padR = 14, padT = 16, padB = 28;
+            const plotW = w - padL - padR;
+            const plotH = h - padT - padB;
+            const maxV = Math.max(1, ...data.map(d => Number(d.views) || 0));
+            const top = niceMax(maxV);
+            ctx.font = "11px Inter, Arial, sans-serif";
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+            for (let i = 0; i <= 4; i++) {
+                const y = padT + plotH - (plotH * i / 4);
+                ctx.strokeStyle = "rgba(148,163,184,0.10)";
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(padL, y);
+                ctx.lineTo(w - padR, y);
+                ctx.stroke();
+                ctx.fillStyle = "#64748b";
+                ctx.fillText(String(Math.round(top * i / 4)), padL - 8, y);
+            }
+            if (!data.length) {
+                ctx.textAlign = "center";
+                ctx.fillStyle = "#64748b";
+                ctx.fillText("Пока нет данных", w / 2, h / 2);
+                statsPts = [];
+                return;
+            }
+            const n = data.length;
+            statsPts = data.map((d, i) => ({
+                x: padL + (n === 1 ? plotW / 2 : (plotW * i / (n - 1))),
+                y: padT + plotH - plotH * ((Number(d.views) || 0) / top)
+            }));
+            const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+            grad.addColorStop(0, "rgba(16,185,129,0.34)");
+            grad.addColorStop(1, "rgba(16,185,129,0.0)");
+            ctx.beginPath();
+            ctx.moveTo(statsPts[0].x, padT + plotH);
+            ctx.lineTo(statsPts[0].x, statsPts[0].y);
+            for (let i = 1; i < n; i++) {
+                const p0 = statsPts[i - 1], p1 = statsPts[i];
+                const mx = (p0.x + p1.x) / 2;
+                ctx.bezierCurveTo(mx, p0.y, mx, p1.y, p1.x, p1.y);
+            }
+            ctx.lineTo(statsPts[n - 1].x, padT + plotH);
+            ctx.closePath();
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(statsPts[0].x, statsPts[0].y);
+            for (let i = 1; i < n; i++) {
+                const p0 = statsPts[i - 1], p1 = statsPts[i];
+                const mx = (p0.x + p1.x) / 2;
+                ctx.bezierCurveTo(mx, p0.y, mx, p1.y, p1.x, p1.y);
+            }
+            ctx.strokeStyle = "#10b981";
+            ctx.lineWidth = 2.5;
+            ctx.lineJoin = "round";
+            ctx.shadowColor = "rgba(16,185,129,0.55)";
+            ctx.shadowBlur = 12;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = "#64748b";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "top";
+            const step = Math.max(1, Math.ceil(n / 6));
+            for (let i = 0; i < n; i += step) {
+                ctx.fillText(fmtDay(data[i].date), statsPts[i].x, padT + plotH + 8);
+            }
+            if (n > 1 && (n - 1) % step !== 0) {
+                ctx.fillText(fmtDay(data[n - 1].date), statsPts[n - 1].x, padT + plotH + 8);
+            }
+            const last = statsPts[n - 1];
+            ctx.beginPath();
+            ctx.arc(last.x, last.y, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = "#10b981";
+            ctx.shadowColor = "rgba(16,185,129,0.8)";
+            ctx.shadowBlur = 12;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            if (statsHover >= 0 && statsHover < n) {
+                const p = statsPts[statsHover];
+                ctx.strokeStyle = "rgba(148,163,184,0.35)";
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(p.x, padT);
+                ctx.lineTo(p.x, padT + plotH);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+                ctx.fillStyle = "#fff";
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = "#10b981";
+                ctx.stroke();
+            }
+        }
+
+        function showStatsTooltip() {
+            const tip = document.getElementById("stats-tooltip");
+            const chart = document.getElementById("visits-chart");
+            if (!tip || statsHover < 0 || !statsSeries[statsHover] || !statsPts[statsHover]) return;
+            const d = statsSeries[statsHover];
+            tip.textContent = fmtDay(d.date) + " — " + (d.views || 0) + " просмотров";
+            tip.style.display = "block";
+            const cw = tip.parentElement.clientWidth;
+            const px = chart.offsetLeft + statsPts[statsHover].x;
+            tip.style.left = Math.max(70, Math.min(cw - 70, px)) + "px";
+            tip.style.top = Math.max(30, chart.offsetTop + statsPts[statsHover].y - 8) + "px";
+        }
+
+        function hideStatsTooltip() {
+            const tip = document.getElementById("stats-tooltip");
+            if (tip) tip.style.display = "none";
         }
 
         // ---------- Ключи ----------
@@ -295,6 +486,25 @@
                 if (res.ok) setStatus("arcanas-status", "✅ Сохранено позиций: " + res.count, "var(--green)");
                 else setStatus("arcanas-status", "❌ " + (res.error || "Ошибка"), "var(--red)");
             });
+
+            // График посещаемости: кнопки, наведение, изменение размера
+            document.querySelectorAll(".stats-range").forEach(b => {
+                b.addEventListener("click", () => loadStats(parseInt(b.getAttribute("data-days"), 10) || 30));
+            });
+            document.getElementById("btn-refresh-stats").addEventListener("click", () => loadStats(statsDays));
+
+            const chartCanvas = document.getElementById("visits-chart");
+            chartCanvas.addEventListener("mousemove", (e) => {
+                if (!statsPts.length) return;
+                const r = chartCanvas.getBoundingClientRect();
+                const x = e.clientX - r.left;
+                let idx = 0, best = Infinity;
+                statsPts.forEach((p, i) => { const dd = Math.abs(p.x - x); if (dd < best) { best = dd; idx = i; } });
+                if (best > 40) { statsHover = -1; hideStatsTooltip(); } else { statsHover = idx; showStatsTooltip(); }
+                drawStatsChart();
+            });
+            chartCanvas.addEventListener("mouseleave", () => { statsHover = -1; hideStatsTooltip(); drawStatsChart(); });
+            window.addEventListener("resize", () => { if (document.getElementById("stats-section").style.display !== "none") drawStatsChart(); });
 
             // Автовход, если пароль уже введён в этой вкладке
             if (adminSecret) {

@@ -188,6 +188,15 @@ function titleCase(s) {
   return s.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
 }
 
+// Дата дня в часовом поясе Беларуси (YYYY-MM-DD) для статистики посещений.
+function dayKey(d) {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Minsk" }).format(d);
+  } catch (e) {
+    return new Date(d).toISOString().slice(0, 10);
+  }
+}
+
 function buildSteamXmlUrl(rawInput) {
   const HOST = "steamcommunity.com";
   let clean = rawInput.trim().replace(/\/+$/, "");
@@ -214,6 +223,21 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     const STEAM_HOST = "steamcommunity.com";
+
+    // 0. Учёт посещений (для графика в админке)
+    if (path === "/api/track" && request.method === "POST") {
+      try {
+        const body = await request.json().catch(() => ({}));
+        const page = String(body.page || "").slice(0, 80);
+        if (!env.VALVEHUB_DB || page === "admin.html") return jsonResponse({ ok: true });
+        const key = `stats:day:${dayKey(new Date())}`;
+        const cur = parseInt(await env.VALVEHUB_DB.get(key), 10) || 0;
+        await env.VALVEHUB_DB.put(key, String(cur + 1));
+        return jsonResponse({ ok: true });
+      } catch (e) {
+        return jsonResponse({ ok: false }, 400);
+      }
+    }
 
     // 1. Витрина аркан Dota 2
     if (path === "/api/dota-arcanas" || path === "/api/arcanas") {
@@ -588,6 +612,21 @@ export default {
           if (!key) return jsonResponse({ ok: false, error: "Нет ключа" }, 400);
           await env.VALVEHUB_DB.delete(`pro_key:${key}`);
           return jsonResponse({ ok: true });
+        }
+        if (body.action === "get_stats" && env.VALVEHUB_DB) {
+          const days = Math.min(90, Math.max(7, parseInt(body.days, 10) || 30));
+          const now = new Date();
+          const series = [];
+          let total = 0;
+          for (let i = days - 1; i >= 0; i--) {
+            const d = new Date(now.getTime() - i * 86400000);
+            const dk = dayKey(d);
+            let v = 0;
+            try { v = parseInt(await env.VALVEHUB_DB.get(`stats:day:${dk}`), 10) || 0; } catch (e) {}
+            series.push({ date: dk, views: v });
+            total += v;
+          }
+          return jsonResponse({ ok: true, days, series, total, today: series[series.length - 1].views });
         }
         return jsonResponse({ ok: false, error: "Неизвестное действие" }, 400);
       } catch (e) {
