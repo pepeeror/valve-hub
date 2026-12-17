@@ -81,9 +81,10 @@ window.VH = {
     return null;
   },
 
-  // Трекинг посещаемости страницы
+  // Трекинг посещаемости страницы (админку не учитываем)
   trackPage() {
     const page = location.pathname.split("/").pop() || "index.html";
+    if (page === "admin" || page === "admin.html") return;
     fetch(`${VH_API}/api/track`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
