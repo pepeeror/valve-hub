@@ -46,7 +46,7 @@ window.VH = {
         body: JSON.stringify({ key })
       });
       const data = await res.json();
-      if (data.valid) {
+      if (data && (data.ok || data.valid)) {
         localStorage.setItem("vh_pro_active", "1");
         localStorage.setItem("vh_pro_key", key);
       }

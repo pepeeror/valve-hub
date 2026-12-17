@@ -197,10 +197,14 @@ export default {
           else await env.VALVEHUB_DB.put("dota_arcanas", JSON.stringify(DEFAULT_ARCANAS));
         } catch (e) {}
       }
+      // Подставляем живые цены, если ноутбук их уже прислал.
+      const live = await loadPrices(env);
       const enriched = arcanas.map(item => {
-        const netSteam = +(item.steam_usd * 0.87).toFixed(2);
-        const bonusPct = +(((netSteam - item.market_usd) / item.market_usd) * 100).toFixed(1);
-        return { ...item, net_steam_usd: netSteam, bonus_pct: bonusPct };
+        let it = item;
+        if (live && live[item.name] && live[item.name] > 0) {
+          it = { ...item, steam_usd: live[item.name], market_usd: +(live[item.name] * 0.72).toFixed(2) };
+        }
+        return enrichItem(it);
       });
       return jsonResponse({ ok: true, count: enriched.length, items: enriched });
     }
@@ -502,7 +506,7 @@ export default {
         if (!code) return jsonResponse({ ok: false, error: "Введите ключ" }, 400);
         if (env.VALVEHUB_DB) {
           const record = await env.VALVEHUB_DB.get(`pro_key:${code}`, { type: "json" });
-          if (record && record.active) return jsonResponse({ ok: true, plan: record.plan || "PRO", expires: record.expires || null });
+          if (record && record.active) return jsonResponse({ ok: true, valid: true, plan: record.plan || "PRO", expires: record.expires || null });
         }
         return jsonResponse({ ok: false, error: "Неверный или уже использованный PRO-ключ" }, 403);
       } catch (e) {

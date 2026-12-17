@@ -107,7 +107,7 @@
                     <div class="pro-lock-content">
                         <h3>🔒 Доступно в PRO-подписке</h3>
                         <p>Получите доступ к связкам пополнения Steam.</p>
-                        <input type="text" id="pro-key-tf2" placeholder="Введите ключ (VALVE2026)" style="width: 100%; margin-bottom: 10px; text-align: center;">
+                        <input type="text" id="pro-key-tf2" placeholder="Введите PRO-ключ" style="width: 100%; margin-bottom: 10px; text-align: center;">
                         <button class="btn" onclick="unlockPro()">Получить PRO-доступ</button>
                     </div>
                 </div>
@@ -184,7 +184,7 @@
                     <div class="pro-lock-content">
                         <h3>🔒 Доступно в PRO-подписке</h3>
                         <p>Получите доступ к арбитражным связкам TF2.</p>
-                        <input type="text" id="pro-key-arb" placeholder="Введите ключ (VALVE2026)" style="width: 100%; margin-bottom: 10px; text-align: center;">
+                        <input type="text" id="pro-key-arb" placeholder="Введите PRO-ключ" style="width: 100%; margin-bottom: 10px; text-align: center;">
                         <button class="btn" onclick="unlockPro()">Получить PRO-доступ</button>
                     </div>
                 </div>
@@ -385,31 +385,48 @@
         // ==========================================
         // PRO-СИСТЕМА
         // ==========================================
+        function isProActive() {
+            if (localStorage.getItem('vh_pro_active') === '1') return true;
+            if (window.VH && window.VH.isPro && window.VH.isPro()) return true;
+            return localStorage.getItem('valvehub_pro_unlocked') === 'true';
+        }
+
         function checkProStatus() {
-            const isPro = localStorage.getItem('valvehub_pro_unlocked') === 'true';
+            const isPro = isProActive();
             document.getElementById('tf2-lock').style.display = isPro ? 'none' : 'flex';
             document.getElementById('arb-lock').style.display = isPro ? 'none' : 'flex';
             return isPro;
         }
 
-        window.unlockPro = function() {
+        // Разблокировка (проверка ключа на сервере через /api/verify-key)
+        window.unlockPro = async function() {
             const key1 = document.getElementById('pro-key-tf2').value.trim();
             const key2 = document.getElementById('pro-key-arb').value.trim();
             const enteredKey = key1 || key2;
+            if (!enteredKey) { alert('Введите PRO-ключ'); return; }
 
-            if (enteredKey === 'VALVE2026' || enteredKey.startsWith('VH-PRO-')) {
-                localStorage.setItem('valvehub_pro_unlocked', 'true');
+            let res;
+            if (window.VH && window.VH.activateKey) {
+                res = await window.VH.activateKey(enteredKey);
+            } else {
+                res = { ok: false, error: 'Сервер проверки недоступен, обнови страницу' };
+            }
+
+            if (res && (res.ok || res.valid)) {
+                localStorage.setItem('valvehub_pro_unlocked', 'true'); // совместимость
                 checkProStatus();
                 renderTF2Table();
                 renderArbTable();
                 alert('✅ PRO-доступ активирован!');
             } else {
-                alert('❌ Неверный ключ. Используйте VALVE2026');
+                alert('❌ ' + ((res && res.error) || 'Неверный ключ'));
             }
         };
 
         document.getElementById('btn-reset-pro').addEventListener('click', () => {
             localStorage.removeItem('valvehub_pro_unlocked');
+            localStorage.removeItem('vh_pro_active');
+            localStorage.removeItem('vh_pro_key');
             checkProStatus();
             renderTF2Table();
             renderArbTable();
@@ -424,7 +441,7 @@
             tbody.innerHTML = '';
             const budget = parseFloat(document.getElementById('tf2-budget').value) || 5000;
             const currency = document.getElementById('tf2-currency').value;
-            const isPro = localStorage.getItem('valvehub_pro_unlocked') === 'true';
+            const isPro = isProActive();
 
             // Курсы (упрощенно)
             let rate = 1;
@@ -499,7 +516,7 @@
         function renderArbTable() {
             const tbody = document.getElementById('arb-tbody');
             tbody.innerHTML = '';
-            const isPro = localStorage.getItem('valvehub_pro_unlocked') === 'true';
+            const isPro = isProActive();
 
             arbData.forEach((d) => {
                 const profit = d.sell - d.buy;

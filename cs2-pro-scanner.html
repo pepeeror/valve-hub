@@ -92,7 +92,7 @@
                     <div class="pro-lock-content">
                         <h3>🔒 Доступно в PRO-подписке</h3>
                         <p>Получите доступ к 8 проверенным рецептам контрактов с окупаемостью от +5% до +25%.</p>
-                        <input type="text" id="pro-key-contract" placeholder="Введите ключ (VALVE2026)" style="width: 100%; margin-bottom: 10px; text-align: center;">
+                        <input type="text" id="pro-key-contract" placeholder="Введите PRO-ключ" style="width: 100%; margin-bottom: 10px; text-align: center;">
                         <button class="btn" onclick="unlockPro()">Получить PRO-доступ</button>
                     </div>
                 </div>
@@ -146,7 +146,7 @@
                     <div class="pro-lock-content">
                         <h3>🔒 Доступно в PRO-подписке</h3>
                         <p>Получите доступ к живым арбитражным связкам и калькулятору прибыли.</p>
-                        <input type="text" id="pro-key-arb" placeholder="Введите ключ (VALVE2026)" style="width: 100%; margin-bottom: 10px; text-align: center;">
+                        <input type="text" id="pro-key-arb" placeholder="Введите PRO-ключ" style="width: 100%; margin-bottom: 10px; text-align: center;">
                         <button class="btn" onclick="unlockPro()">Получить PRO-доступ</button>
                     </div>
                 </div>
@@ -203,35 +203,48 @@
         ];
 
         // Проверка статуса и скрытие/показ оверлеев
+        function isProActive() {
+            if (localStorage.getItem('vh_pro_active') === '1') return true;
+            if (window.VH && window.VH.isPro && window.VH.isPro()) return true;
+            return localStorage.getItem('valvehub_pro_unlocked') === 'true';
+        }
         function checkProStatus() {
-            const isPro = localStorage.getItem('valvehub_pro_unlocked') === 'true';
+            const isPro = isProActive();
             document.getElementById('contract-lock').style.display = isPro ? 'none' : 'flex';
             document.getElementById('arb-lock').style.display = isPro ? 'none' : 'flex';
+            return isPro;
         }
 
-        // Разблокировка
-        window.unlockPro = function() {
+        // Разблокировка (проверка ключа на сервере через /api/verify-key)
+        window.unlockPro = async function() {
             const key1 = document.getElementById('pro-key-contract').value.trim();
             const key2 = document.getElementById('pro-key-arb').value.trim();
             const enteredKey = key1 || key2;
+            if (!enteredKey) { alert('Введите PRO-ключ'); return; }
 
-            if (enteredKey === 'VALVE2026' || enteredKey.startsWith('VH-PRO-')) {
-                localStorage.setItem('valvehub_pro_unlocked', 'true');
+            let res;
+            if (window.VH && window.VH.activateKey) {
+                res = await window.VH.activateKey(enteredKey);
+            } else {
+                res = { ok: false, error: 'Сервер проверки недоступен, обнови страницу' };
+            }
+
+            if (res && (res.ok || res.valid)) {
+                localStorage.setItem('valvehub_pro_unlocked', 'true'); // совместимость
                 checkProStatus();
-                
-                // ВАЖНО: Перерисовываем таблицы, чтобы убрать blur со строк
                 renderContracts(document.querySelector('#contract-filters .chip.active').dataset.filter);
                 renderArb();
-                
                 alert('✅ PRO-доступ успешно активирован!');
             } else {
-                alert('❌ Неверный ключ. Используйте тестовый: VALVE2026');
+                alert('❌ ' + ((res && res.error) || 'Неверный ключ'));
             }
         };
 
         // Сброс PRO
         document.getElementById('btn-reset-pro').addEventListener('click', () => {
             localStorage.removeItem('valvehub_pro_unlocked');
+            localStorage.removeItem('vh_pro_active');
+            localStorage.removeItem('vh_pro_key');
             checkProStatus();
             renderContracts('all');
             renderArb();
@@ -243,7 +256,7 @@
             const tbody = document.getElementById('contract-tbody');
             tbody.innerHTML = '';
             const budget = parseFloat(document.getElementById('craft-budget').value) || 100;
-            const isPro = localStorage.getItem('valvehub_pro_unlocked') === 'true';
+            const isPro = isProActive();
 
             contractsData.forEach((c) => {
                 if (filter !== 'all' && c.rarity !== filter) return;
@@ -298,7 +311,7 @@
             tbody.innerHTML = '';
             const budget = parseFloat(document.getElementById('arb-budget').value) || 500;
             const minProfitPct = parseFloat(document.getElementById('arb-min-profit').value) || 15;
-            const isPro = localStorage.getItem('valvehub_pro_unlocked') === 'true';
+            const isPro = isProActive();
 
             arbData.forEach((a) => {
                 const steamNet = a.sell * 0.8695;
