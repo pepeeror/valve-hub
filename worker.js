@@ -154,6 +154,25 @@ async function loadVolumes(env) {
   return null;
 }
 
+// Реальные цены сторонних площадок (Skinport) — присылает ноутбук.
+async function loadMarket(env) {
+  try {
+    const saved = await env.VALVEHUB_DB.get("catalog_market", { type: "json" });
+    if (saved && saved.prices) return saved;
+  } catch (e) {}
+  return null;
+}
+
+// Достаёт реальную цену маркета по точному имени. Понимает и {usd, qty}, и число.
+function marketFor(market, name) {
+  if (!market || !market.prices) return null;
+  const m = market.prices[name];
+  if (m == null) return null;
+  const usd = Number(m.usd != null ? m.usd : m);
+  if (!(usd > 0)) return null;
+  return { usd: +usd.toFixed(2), qty: Number(m.qty) || 0 };
+}
+
 // Проверяет секрет ноутбука: либо отдельный LAPTOP_SECRET, либо ADMIN_SECRET.
 function validSecret(env, s) {
   if (!s) return false;
@@ -163,13 +182,25 @@ function validSecret(env, s) {
 }
 
 // Дополняет найденную цену расчётными полями (как у каталога).
-function finalizePriceItem(item) {
+// Если есть реальная цена маркета (Skinport) — берём её, иначе оценка 72% от Steam.
+function finalizePriceItem(item, market) {
   if (!item || !(Number(item.steam_usd) > 0)) return item || null;
   const s = Number(item.steam_usd);
-  const market = +(s * 0.72).toFixed(2);
+  let marketUsd = +(s * 0.72).toFixed(2);
+  let source = null;
+  const mm = marketFor(market, item.name);
+  if (mm) { marketUsd = mm.usd; source = market.source || "skinport"; }
   const net = +(s * 0.87).toFixed(2);
-  const bonus = market > 0 ? +(((net - market) / market) * 100).toFixed(1) : 0;
-  return { ...item, steam_usd: s, market_usd: market, net_steam_usd: net, bonus_pct: bonus, live: true };
+  const bonus = marketUsd > 0 ? +(((net - marketUsd) / marketUsd) * 100).toFixed(1) : 0;
+  return {
+    ...item,
+    steam_usd: s,
+    market_usd: marketUsd,
+    net_steam_usd: net,
+    bonus_pct: bonus,
+    live: true,
+    ...(source ? { market_source: source } : {})
+  };
 }
 
 function jsonResponse(data, status = 200) {
@@ -252,15 +283,18 @@ export default {
       // Подставляем живые цены, если ноутбук их уже прислал.
       const live = await loadPrices(env);
       const vols = await loadVolumes(env);
+      const market = await loadMarket(env);
       const enriched = arcanas.map(item => {
         let it = { ...item, live: false };
         if (live && live[item.name] && live[item.name] > 0) {
           const v = vols ? vols[item.name] : null;
           it = { ...item, steam_usd: live[item.name], market_usd: +(live[item.name] * 0.72).toFixed(2), live: true, listings: v != null ? v : null };
         }
+        const mm = marketFor(market, item.name);
+        if (mm) it = { ...it, market_usd: mm.usd, market_source: market.source || "skinport", market_qty: mm.qty };
         return enrichItem(it);
       });
-      return jsonResponse({ ok: true, count: enriched.length, items: enriched });
+      return jsonResponse({ ok: true, count: enriched.length, items: enriched, market_updated: market ? market.updated : null });
     }
 
     // 1.4. Расширенный каталог предметов (все игры) — /api/catalog?game=&q=
@@ -279,6 +313,7 @@ export default {
       const meta = await loadPricesMeta(env);
       const live = meta.prices;
       const vols = await loadVolumes(env);
+      const market = await loadMarket(env);
       let priced = list.slice(0, 100).map(c => ({ ...c, live: false }));
       if (live) {
         priced = priced.map(c => {
@@ -290,8 +325,15 @@ export default {
           return c;
         });
       }
+      // Реальные цены сторонних площадок (Skinport) — где есть.
+      if (market) {
+        priced = priced.map(c => {
+          const mm = marketFor(market, c.name);
+          return mm ? { ...c, market_usd: mm.usd, market_source: market.source || "skinport", market_qty: mm.qty } : c;
+        });
+      }
       const items = priced.map(enrichItem);
-      return jsonResponse({ ok: true, count: items.length, items, updated: meta.ts });
+      return jsonResponse({ ok: true, count: items.length, items, updated: meta.ts, market_updated: market ? market.updated : null, market_source: market ? market.source : null });
     }
 
     // 1.5. Общая база цен и курсов валют (/api/prices)
@@ -369,19 +411,23 @@ export default {
         const ql = q.toLowerCase();
         const live = await loadPrices(env);
         const vols = await loadVolumes(env);
+        const market = await loadMarket(env);
         const matches = CATALOG
           .filter(c => (!game || c.game === game) &&
             (String(c.name || "").toLowerCase().includes(ql) || String(c.hero || "").toLowerCase().includes(ql)))
           .slice(0, 6)
           .map(c => {
-            let item = c;
+            let item = { ...c };
             let listings = 0;
             let isLive = false;
             if (live && live[c.name] && live[c.name] > 0) {
-              item = { ...c, steam_usd: live[c.name], market_usd: +(live[c.name] * 0.72).toFixed(2) };
+              item = { ...item, steam_usd: live[c.name] };
               if (vols && vols[c.name] != null) listings = vols[c.name];
               isLive = true;
             }
+            const mm = marketFor(market, c.name);
+            if (mm) item = { ...item, market_usd: mm.usd, market_source: market.source || "skinport", market_qty: mm.qty };
+            else if (isLive) item = { ...item, market_usd: +(live[c.name] * 0.72).toFixed(2) };
             return { ...enrichItem(item), appid, listings, live: isLive };
           });
         if (matches.length) return jsonResponse({ ok: true, items: matches, cached: true });
@@ -713,7 +759,10 @@ export default {
       try {
         const result = await env.VALVEHUB_DB.get(`result:${jobId}`, { type: "json" });
         if (result) {
-          if (result.item) result.item = finalizePriceItem(result.item);
+          if (result.item) {
+            const market = await loadMarket(env);
+            result.item = finalizePriceItem(result.item, market);
+          }
           return jsonResponse({ ok: true, status: "done", data: result });
         }
         const queue = await readQueue(env);
@@ -754,7 +803,8 @@ export default {
         const queue = await readQueue(env);
         const job = queue.find(j => j.jobId === jobId);
         if (job && job.type === "price" && result && result.ok && result.item) {
-          result.item = finalizePriceItem(result.item);
+          const market = await loadMarket(env);
+          result.item = finalizePriceItem(result.item, market);
           try {
             await env.VALVEHUB_DB.put(`price_cache:${job.appid}:${String(job.q || "").toLowerCase()}`, JSON.stringify({ ts: Date.now(), item: result.item }), { expirationTtl: 21600 });
           } catch (e) {}
@@ -786,6 +836,53 @@ export default {
         return jsonResponse({ ok: true, count: Object.keys(prices).length });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Ошибка" }, 400);
+      }
+    }
+
+    // Ноутбук присылает реальные цены сторонних площадок (Skinport).
+    if (path === "/api/refresh-market" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        if (!validSecret(env, body.secret)) {
+          return jsonResponse({ ok: false, error: "Нет доступа" }, 403);
+        }
+        const data = body.data || {};
+        if (!data.prices || typeof data.prices !== "object") {
+          return jsonResponse({ ok: false, error: "Нет цен" }, 400);
+        }
+        if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+        await env.VALVEHUB_DB.put("catalog_market", JSON.stringify({
+          updated: data.updated || Date.now(),
+          source: data.source || "skinport",
+          prices: data.prices
+        }));
+        return jsonResponse({ ok: true, count: Object.keys(data.prices).length });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Ошибка" }, 400);
+      }
+    }
+
+    // Реальные цены маркета по списку имён (для калькулятора trade-up).
+    if (path === "/api/market-prices" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const names = Array.isArray(body.names) ? body.names.slice(0, 500).map(n => String(n)) : [];
+        const market = await loadMarket(env);
+        const prices = {};
+        if (market) {
+          for (const n of names) {
+            const mm = marketFor(market, n);
+            if (mm) prices[n] = mm;
+          }
+        }
+        return jsonResponse({
+          ok: true,
+          source: market ? (market.source || "skinport") : null,
+          updated: market ? market.updated : null,
+          prices
+        });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Ошибка запроса" }, 400);
       }
     }
 

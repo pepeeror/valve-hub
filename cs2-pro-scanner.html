@@ -292,9 +292,10 @@
                 const mark = live ? "" : "≈";
                 const tip = live ? "" : ' title="ориентировочная цена (ещё не обновлена с ноутбука)"';
                 const lots = c.listings != null ? Number(c.listings) : null;
+                const marketReal = c.market_source === "skinport";
                 tr.innerHTML = `
                     <td style="font-weight: 600;">${esc(c.name)}</td>
-                    <td${tip}>${mark}$${Number(c.market_usd).toFixed(2)}</td>
+                    <td${marketReal ? ' title="Skinport: реальная минимальная цена"' : tip}>${marketReal ? "" : "≈"}$${Number(c.market_usd).toFixed(2)}</td>
                     <td${tip}>${mark}$${Number(c.steam_usd).toFixed(2)}</td>
                     <td style="color:var(--text-muted);">${lots != null ? lots : "—"}</td>
                     <td${tip}>${mark}$${Number(c.net_steam_usd).toFixed(2)}</td>
@@ -323,7 +324,11 @@
             contractsData = items;
             arbData = items.slice();
             const liveCount = items.filter(i => i.live !== false).length;
-            if (info) info.textContent = "✅ " + items.length + " предметов (живых цен: " + liveCount + ") · " + fmtUpdated(liveUpdated) + " · ≈ — ориентировочно";
+            const marketCount = items.filter(i => i.market_source === "skinport").length;
+            const marketTxt = data.market_updated
+                ? " · маркет: Skinport, " + new Date(data.market_updated).toLocaleString("ru-RU") + " (" + marketCount + " из " + items.length + ")"
+                : " · маркет: оценка (≈)";
+            if (info) info.textContent = "✅ " + items.length + " предметов (живых цен Steam: " + liveCount + ") · " + fmtUpdated(liveUpdated) + marketTxt + " · ≈ — ориентировочно";
             renderContracts();
             renderArb();
         }

@@ -142,6 +142,21 @@
     .stat-box small { color: var(--muted); display: block; font-size: 12px; }
     .stat-box b { font-size: 20px; }
     .status-msg { color: var(--muted); padding: 18px; text-align: center; background: var(--card); border-radius: 12px; border: 1px solid var(--border); }
+    /* PRO-замок Dota-сканера */
+    .pro-lock-overlay {
+      position: absolute; inset: 0;
+      background: rgba(11, 14, 20, 0.82);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 20; border-radius: 14px; padding: 20px;
+    }
+    .pro-lock-content {
+      background: var(--card); border: 1px solid var(--accent); border-radius: 14px;
+      padding: 24px; max-width: 420px; width: 100%; text-align: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+    .pro-lock-content h3 { color: var(--accent-2); margin-bottom: 10px; font-size: 18px; }
+    .pro-lock-content p { color: var(--muted); font-size: 13px; margin-bottom: 15px; }
   </style>
 </head>
 <body>
@@ -150,6 +165,16 @@
       <span class="badge-pro">VALVE HUB • DOTA 2 LIVE SCANNER</span>
       <h1>PRO Сканер Dota 2: Арканы, Steam Market и Профиль</h1>
       <p class="sub">Витрина ТОП-20 аркан для выгодного пополнения кошелька Steam в «+», живой поиск по торговой площадке Dota 2 и разбор статистики игрока.</p>
+    </div>
+
+    <div id="dota-pro-area" style="position: relative;">
+    <div id="dota-pro-lock" class="pro-lock-overlay" style="display: none;">
+      <div class="pro-lock-content">
+        <h3>🔒 Доступно в PRO-подписке</h3>
+        <p>Живые цены аркан, поиск по Steam Market и сканер профиля Dota 2 — для владельцев PRO-ключа.</p>
+        <input type="text" id="dota-pro-key" placeholder="Введите PRO-ключ" style="width: 100%; margin-bottom: 10px; text-align: center;" onkeydown="if(event.key==='Enter') unlockDotaPro()" />
+        <button class="btn" onclick="unlockDotaPro()">Получить PRO-доступ</button>
+      </div>
     </div>
 
     <div class="tabs">
@@ -185,6 +210,7 @@
         <div class="status-msg">Укажите открытый ID профиля Dota 2, чтобы загрузить винрейт, ранг и последние 5 матчей.</div>
       </div>
     </div>
+    </div><!-- /dota-pro-area -->
   </div>
 
   <script>
@@ -236,6 +262,35 @@
       btn.classList.add("active");
       document.getElementById("tab-" + name).classList.add("active");
     }
+
+    // ---- PRO-доступ (как в CS2/TF2 сканерах) ----
+    function isDotaProActive() {
+      if (localStorage.getItem('vh_pro_active') === '1') return true;
+      if (window.VH && window.VH.isPro && window.VH.isPro()) return true;
+      return localStorage.getItem('valvehub_pro_unlocked') === 'true';
+    }
+    function checkDotaProStatus() {
+      const lock = document.getElementById('dota-pro-lock');
+      if (!lock) return;
+      lock.style.display = isDotaProActive() ? 'none' : 'flex';
+    }
+    async function unlockDotaPro() {
+      const input = document.getElementById('dota-pro-key');
+      const key = (input.value || '').trim();
+      if (!key) { alert('Введите PRO-ключ'); return; }
+      let res;
+      if (window.VH && window.VH.activateKey) res = await window.VH.activateKey(key);
+      else res = { ok: false, error: 'Сервер проверки недоступен, обнови страницу' };
+      if (res && (res.ok || res.valid)) {
+        localStorage.setItem('valvehub_pro_unlocked', 'true');
+        checkDotaProStatus();
+        alert('✅ PRO-доступ успешно активирован!');
+      } else {
+        alert('❌ ' + ((res && res.error) || 'Неверный ключ'));
+      }
+    }
+    document.addEventListener('DOMContentLoaded', checkDotaProStatus);
+    window.addEventListener('load', checkDotaProStatus);
 
     function renderArcanas(list) {
       const grid = document.getElementById("arcanasGrid");

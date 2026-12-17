@@ -70,6 +70,19 @@
             margin-top: 5px;
             display: none;
         }
+        /* Контракт по коллекциям */
+        .tu-skins { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+        .tu-skins button { background: var(--bg-input, #1a2130); color: var(--text-main, #f1f5f9); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer; }
+        .tu-skins button:hover { border-color: var(--accent); color: var(--accent); }
+        .tu-picked { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--text-muted); }
+        .tu-chip { background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.35); color: #d1fae5; border-radius: 8px; padding: 4px 8px; display: inline-flex; gap: 6px; align-items: center; }
+        .tu-chip button { background: none; border: none; color: #fca5a5; cursor: pointer; font-size: 14px; }
+        .tu-status { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+        .tu-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+        .tu-table th { text-align: left; color: var(--text-muted); font-weight: 600; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+        .tu-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+        .tu-pos { color: var(--green); font-weight: 700; }
+        .tu-neg { color: var(--red); font-weight: 700; }
         @media (max-width: 600px) {
             .cs2-grid { grid-template-columns: 25px 1fr 1fr; }
             .outcome-row { grid-template-columns: 1fr 80px 80px 40px; }
@@ -91,6 +104,47 @@
             <h1 style="font-size: 28px; margin-bottom: 10px;">Калькулятор контрактов CS2</h1>
             <p style="color: var(--text-muted);">Расчёт точного Float и окупаемости (EV) для Trade-Up контрактов.</p>
         </div>
+
+        <!-- Контракт по коллекциям -->
+        <section class="calculator-section" id="collection-tradeup">
+            <h2 class="calc-title">🧪 Контракт по коллекциям — точные шансы</h2>
+            <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 12px;">
+                Собери 10 скинов одной редкости (можно из разных коллекций). Покажем все возможные исходы, точные шансы и EV по реальным ценам Skinport. Шанс исхода = доля скинов его коллекции среди входов, делённая на число исходов этой коллекции.
+            </p>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="tu-rarity">Редкость входов</label>
+                    <select id="tu-rarity"></select>
+                </div>
+                <div class="form-group">
+                    <label for="tu-collection">Коллекция</label>
+                    <select id="tu-collection"></select>
+                </div>
+            </div>
+
+            <div id="tu-skins" class="tu-skins"></div>
+            <div id="tu-picked" class="tu-picked">Пока пусто — жми на скины выше, чтобы добавить их в контракт.</div>
+
+            <div class="form-row" style="margin-top: 14px;">
+                <div class="form-group">
+                    <label for="tu-avg-float">Средний float входов (0–1)</label>
+                    <input type="number" id="tu-avg-float" value="0.15" min="0" max="1" step="0.0001">
+                </div>
+                <div class="form-group">
+                    <label for="tu-cost">Стоимость 10 входов, $ <span style="opacity:.6;">(авто — по минимальным ценам Skinport, можно править)</span></label>
+                    <input type="number" id="tu-cost" min="0" step="0.01" placeholder="авто">
+                </div>
+            </div>
+
+            <button type="button" id="tu-calc" class="btn" style="width: auto; padding: 10px 18px;">Рассчитать контракт</button>
+            <button type="button" id="tu-clear" class="btn btn-small">Очистить</button>
+            <div id="tu-status" class="tu-status"></div>
+            <div id="tu-result"></div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 8px;">
+                Float исхода считается как: средний float входов × (max − min исхода) + min исхода. Входы — оружие; контракты на ножи не поддерживаются. Данные коллекций: ByMykel/CSGO-API.
+            </div>
+        </section>
 
         <!-- Импорт инвентаря -->
         <section class="calculator-section">
@@ -220,6 +274,7 @@
         <p>&copy; 2026 VALVE HUB. Инструменты для трейдеров и игроков.</p>
     </footer>
 
+    <script src="tradeup-data.js"></script>
     <script>
         window.onload = function() {
             // --- ГЕНЕРАЦИЯ 10 СЛОТОВ ---
@@ -477,6 +532,225 @@
                 const st = document.getElementById('tradeup-inv-status');
                 st.textContent = '✅ В слот #' + (slot + 1) + ' добавлен: ' + it.name + ' ($' + (Number(it.price) || 0).toFixed(2) + ')';
             });
+
+            // --- КОНТРАКТ ПО КОЛЛЕКЦИЯМ (точные шансы) ---
+            const TU = window.VH_TRADEUP_DATA || { rarities: [], collections: [] };
+            const TU_WEARS = ["Factory New", "Minimal Wear", "Field-Tested", "Well-Worn", "Battle-Scarred"];
+            let tuPicked = {};
+            let tuLastAutoCost = "";
+
+            function tuTotal() { return Object.values(tuPicked).reduce((a, b) => a + b, 0); }
+
+            function tuWearByFloat(f) {
+                if (f < 0.07) return "Factory New";
+                if (f < 0.15) return "Minimal Wear";
+                if (f < 0.38) return "Field-Tested";
+                if (f < 0.45) return "Well-Worn";
+                return "Battle-Scarred";
+            }
+
+            function tuInit() {
+                const rar = document.getElementById("tu-rarity");
+                if (!rar) return;
+                rar.innerHTML = TU.rarities.slice(0, -1).map((n, i) => '<option value="' + i + '">' + escHtml(n) + "</option>").join("");
+                rar.value = "2";
+                rar.addEventListener("change", tuOnRarity);
+                document.getElementById("tu-collection").addEventListener("change", tuRenderSkins);
+                document.getElementById("tu-skins").addEventListener("click", tuOnAddSkin);
+                document.getElementById("tu-picked").addEventListener("click", tuOnRemovePicked);
+                document.getElementById("tu-clear").addEventListener("click", () => {
+                    tuPicked = {};
+                    tuRenderPicked();
+                    document.getElementById("tu-result").innerHTML = "";
+                    document.getElementById("tu-status").textContent = "";
+                    document.getElementById("tu-cost").value = "";
+                });
+                document.getElementById("tu-calc").addEventListener("click", tuCalculate);
+                tuOnRarity();
+            }
+
+            function tuRarity() { return parseInt(document.getElementById("tu-rarity").value, 10) || 0; }
+
+            function tuOnRarity() {
+                tuPicked = {};
+                const r = tuRarity();
+                const opts = [];
+                TU.collections.forEach((c, i) => {
+                    if ((c.tiers[r] || []).length && (c.tiers[r + 1] || []).length) opts.push('<option value="' + i + '">' + escHtml(c.name) + "</option>");
+                });
+                const sel = document.getElementById("tu-collection");
+                sel.innerHTML = opts.join("") || '<option value="">— нет коллекций —</option>';
+                tuRenderSkins();
+                tuRenderPicked();
+                document.getElementById("tu-result").innerHTML = "";
+                document.getElementById("tu-status").textContent = "";
+            }
+
+            function tuRenderSkins() {
+                const r = tuRarity();
+                const ci = parseInt(document.getElementById("tu-collection").value, 10);
+                const col = TU.collections[ci];
+                const skins = col ? (col.tiers[r] || []) : [];
+                document.getElementById("tu-skins").innerHTML = skins.map(s =>
+                    '<button type="button" data-tu-add="' + escHtml(s[0]) + '" title="Float ' + s[1] + "–" + s[2] + '">+ ' + escHtml(s[0]) + "</button>"
+                ).join("") || '<span style="color:var(--text-muted);font-size:12px;">Нет скинов.</span>';
+            }
+
+            function tuOnAddSkin(e) {
+                const btn = e.target.closest("[data-tu-add]");
+                if (!btn) return;
+                if (tuTotal() >= 10) { document.getElementById("tu-status").textContent = "Уже 10 скинов — больше не нужно."; return; }
+                const ci = parseInt(document.getElementById("tu-collection").value, 10);
+                const key = ci + "|" + btn.getAttribute("data-tu-add");
+                tuPicked[key] = (tuPicked[key] || 0) + 1;
+                tuRenderPicked();
+            }
+
+            function tuOnRemovePicked(e) {
+                const btn = e.target.closest("[data-tu-remove]");
+                if (!btn) return;
+                const key = btn.getAttribute("data-tu-remove");
+                if (!tuPicked[key]) return;
+                tuPicked[key]--;
+                if (!tuPicked[key]) delete tuPicked[key];
+                tuRenderPicked();
+            }
+
+            function tuRenderPicked() {
+                const box = document.getElementById("tu-picked");
+                const entries = Object.entries(tuPicked);
+                if (!entries.length) {
+                    box.innerHTML = "Пока пусто — жми на скины выше, чтобы добавить их в контракт.";
+                    return;
+                }
+                box.innerHTML = '<div style="width:100%;color:var(--text-muted);">Скинов: <b style="color:#fff;">' + tuTotal() + ' / 10</b></div>' +
+                    entries.map(([key, cnt]) => {
+                        const name = key.split("|").slice(1).join("|");
+                        return '<span class="tu-chip">' + escHtml(name) + " ×" + cnt +
+                            ' <button type="button" data-tu-remove="' + escHtml(key) + '" title="Убрать один">−</button></span>';
+                    }).join("");
+            }
+
+            async function tuFetchPrices(names) {
+                const API = (window.VH && window.VH.api) || "https://valvehub-api.pepeeror.workers.dev";
+                const out = {};
+                let updated = null;
+                for (let i = 0; i < names.length; i += 200) {
+                    const chunk = names.slice(i, i + 200);
+                    try {
+                        const r = await fetch(API + "/api/market-prices", {
+                            method: "POST", headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ names: chunk })
+                        });
+                        const d = await r.json();
+                        if (d && d.ok) {
+                            if (d.updated) updated = d.updated;
+                            Object.assign(out, d.prices || {});
+                        }
+                    } catch (e) {}
+                }
+                return { prices: out, updated };
+            }
+
+            async function tuCalculate() {
+                const st = document.getElementById("tu-status");
+                const resBox = document.getElementById("tu-result");
+                const total = tuTotal();
+                const r = tuRarity();
+                if (total !== 10) { st.textContent = "Нужно ровно 10 скинов, сейчас " + total + "."; return; }
+                const avg = parseFloat(document.getElementById("tu-avg-float").value);
+                if (!(avg >= 0 && avg <= 1)) { st.textContent = "Средний float должен быть от 0 до 1."; return; }
+                st.textContent = "⏳ Считаю шансы и цены Skinport...";
+
+                const byCol = {};
+                for (const [key, cnt] of Object.entries(tuPicked)) {
+                    const ci = parseInt(key.split("|")[0], 10);
+                    byCol[ci] = (byCol[ci] || 0) + cnt;
+                }
+                const outcomes = [];
+                for (const ci of Object.keys(byCol)) {
+                    const col = TU.collections[parseInt(ci, 10)];
+                    const next = col.tiers[r + 1] || [];
+                    const share = byCol[ci] / total;
+                    for (const it of next) {
+                        const mn = it[1], mx = it[2];
+                        const fl = Math.min(mx, Math.max(mn, avg * (mx - mn) + mn));
+                        outcomes.push({
+                            name: it[0], float: fl, wear: tuWearByFloat(fl), min: mn, max: mx,
+                            chance: share / next.length * 100
+                        });
+                    }
+                }
+                outcomes.sort((a, b) => b.chance - a.chance);
+
+                const names = new Set();
+                for (const o of outcomes) names.add(o.name + " (" + o.wear + ")");
+                for (const key of Object.keys(tuPicked)) {
+                    const nm = key.split("|").slice(1).join("|");
+                    for (const w of TU_WEARS) names.add(nm + " (" + w + ")");
+                }
+                const got = await tuFetchPrices(Array.from(names));
+                const prices = got.prices || {};
+
+                let autoCost = 0, unknownInputs = 0;
+                for (const [key, cnt] of Object.entries(tuPicked)) {
+                    const nm = key.split("|").slice(1).join("|");
+                    let best = 0;
+                    for (const w of TU_WEARS) {
+                        const p = prices[nm + " (" + w + ")"];
+                        if (p && p.usd > 0 && (!best || p.usd < best)) best = p.usd;
+                    }
+                    if (best) autoCost += best * cnt; else unknownInputs++;
+                }
+                const costInput = document.getElementById("tu-cost");
+                if (autoCost > 0 && (costInput.value === "" || costInput.value === tuLastAutoCost)) {
+                    costInput.value = autoCost.toFixed(2);
+                    tuLastAutoCost = costInput.value;
+                }
+                let cost = parseFloat(costInput.value);
+                if (!(cost >= 0)) cost = autoCost;
+
+                let ev = 0, noPrice = 0;
+                for (const o of outcomes) {
+                    const p = prices[o.name + " (" + o.wear + ")"];
+                    o.price = p && p.usd > 0 ? p.usd : null;
+                    if (o.price) ev += (o.chance / 100) * o.price * 0.87;
+                    else noPrice++;
+                }
+                const profit = ev - cost;
+                const roi = cost > 0 ? profit / cost * 100 : 0;
+
+                const fmt = n => "$" + Number(n).toFixed(2);
+                const rowsHtml = outcomes.map(o => {
+                    const net = o.price ? o.price * 0.87 : null;
+                    return "<tr>" +
+                        "<td>" + escHtml(o.name) + "</td>" +
+                        "<td style=\"font-weight:700;color:var(--gold);\">" + o.chance.toFixed(2) + "%</td>" +
+                        "<td>" + o.float.toFixed(5) + "</td>" +
+                        "<td>" + escHtml(o.wear) + "</td>" +
+                        "<td>" + (o.price ? fmt(o.price) : "—") + "</td>" +
+                        "<td>" + (net != null ? fmt(net) : "—") + "</td>" +
+                        "</tr>";
+                }).join("");
+
+                resBox.innerHTML =
+                    '<div class="results-box" style="margin-top:14px;">' +
+                    '<div class="result-row"><span>Возможных исходов:</span><span>' + outcomes.length + "</span></div>" +
+                    '<div class="result-row"><span>EV (средняя выручка после комиссии 13%):</span><span class="text-gold">' + fmt(ev) + "</span></div>" +
+                    '<div class="result-row"><span>Стоимость входов:</span><span>' + fmt(cost) + "</span></div>" +
+                    '<div class="result-row" style="border-bottom:none;"><span>Ожидаемая прибыль:</span><span class="' + (profit >= 0 ? "tu-pos" : "tu-neg") + '">' + (profit >= 0 ? "+" : "") + fmt(profit) + " (" + (roi >= 0 ? "+" : "") + roi.toFixed(1) + "%)</span></div>" +
+                    "</div>" +
+                    '<div style="overflow-x:auto;"><table class="tu-table"><thead><tr>' +
+                    "<th>Исход</th><th>Шанс</th><th>Float</th><th>Износ</th><th>Skinport</th><th>Чистыми (−13%)</th>" +
+                    "</tr></thead><tbody>" + rowsHtml + "</tbody></table></div>" +
+                    '<div class="tu-status">' + (noPrice ? "⚠️ У " + noPrice + " исходов нет цены в Skinport — они не учтены в EV. " : "") +
+                    (unknownInputs ? "⚠️ Цена " + unknownInputs + " вида(ов) входов не найдена — стоимость входов неполная. " : "") +
+                    'Цены Skinport: ' + (got.updated ? new Date(got.updated).toLocaleString("ru-RU") : "нет данных (ноутбук ещё не присылал)") + ". EV — оценка: цена Skinport × 0,87 (после комиссии Steam).</div>";
+
+                st.textContent = "✅ Готово: " + outcomes.length + " возможных исходов.";
+            }
+
+            tuInit();
 
             calcFloat();
         };
