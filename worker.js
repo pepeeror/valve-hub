@@ -145,6 +145,15 @@ async function loadPricesMeta(env) {
   return { prices: null, ts: null };
 }
 
+// Количество лотов (volume) по предметам — присылает ноутбук вместе с ценами.
+async function loadVolumes(env) {
+  try {
+    const saved = await env.VALVEHUB_DB.get("catalog_volumes", { type: "json" });
+    if (saved && saved.volumes) return saved.volumes;
+  } catch (e) {}
+  return null;
+}
+
 // Проверяет секрет ноутбука: либо отдельный LAPTOP_SECRET, либо ADMIN_SECRET.
 function validSecret(env, s) {
   if (!s) return false;
@@ -218,10 +227,12 @@ export default {
       }
       // Подставляем живые цены, если ноутбук их уже прислал.
       const live = await loadPrices(env);
+      const vols = await loadVolumes(env);
       const enriched = arcanas.map(item => {
         let it = { ...item, live: false };
         if (live && live[item.name] && live[item.name] > 0) {
-          it = { ...item, steam_usd: live[item.name], market_usd: +(live[item.name] * 0.72).toFixed(2), live: true };
+          const v = vols ? vols[item.name] : null;
+          it = { ...item, steam_usd: live[item.name], market_usd: +(live[item.name] * 0.72).toFixed(2), live: true, listings: v != null ? v : null };
         }
         return enrichItem(it);
       });
@@ -243,12 +254,14 @@ export default {
       // Если ноутбук прислал живые цены — подставляем их вместо статичных.
       const meta = await loadPricesMeta(env);
       const live = meta.prices;
+      const vols = await loadVolumes(env);
       let priced = list.slice(0, 100).map(c => ({ ...c, live: false }));
       if (live) {
         priced = priced.map(c => {
           const p = live[c.name];
           if (p && p > 0) {
-            return { ...c, steam_usd: p, market_usd: +(p * 0.72).toFixed(2), live: true };
+            const v = vols ? vols[c.name] : null;
+            return { ...c, steam_usd: p, market_usd: +(p * 0.72).toFixed(2), live: true, listings: v != null ? v : null };
           }
           return c;
         });
@@ -331,16 +344,21 @@ export default {
         const game = gameByApp[appid] || null;
         const ql = q.toLowerCase();
         const live = await loadPrices(env);
+        const vols = await loadVolumes(env);
         const matches = CATALOG
           .filter(c => (!game || c.game === game) &&
             (String(c.name || "").toLowerCase().includes(ql) || String(c.hero || "").toLowerCase().includes(ql)))
           .slice(0, 6)
           .map(c => {
             let item = c;
+            let listings = 0;
+            let isLive = false;
             if (live && live[c.name] && live[c.name] > 0) {
               item = { ...c, steam_usd: live[c.name], market_usd: +(live[c.name] * 0.72).toFixed(2) };
+              if (vols && vols[c.name] != null) listings = vols[c.name];
+              isLive = true;
             }
-            return { ...enrichItem(item), appid, listings: 0, live: false };
+            return { ...enrichItem(item), appid, listings, live: isLive };
           });
         if (matches.length) return jsonResponse({ ok: true, items: matches, cached: true });
       }
@@ -719,8 +737,13 @@ export default {
           return jsonResponse({ ok: false, error: "Нет доступа" }, 403);
         }
         const prices = body.prices || {};
+        const volumes = body.volumes || null;
         if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
-        await env.VALVEHUB_DB.put("catalog_prices", JSON.stringify({ ts: Date.now(), prices }));
+        const ts = Date.now();
+        await env.VALVEHUB_DB.put("catalog_prices", JSON.stringify({ ts, prices }));
+        if (volumes && typeof volumes === "object") {
+          try { await env.VALVEHUB_DB.put("catalog_volumes", JSON.stringify({ ts, volumes })); } catch (e) {}
+        }
         return jsonResponse({ ok: true, count: Object.keys(prices).length });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Ошибка" }, 400);

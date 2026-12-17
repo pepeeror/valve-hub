@@ -106,6 +106,7 @@
                         <tr>
                             <th>Предмет</th>
                             <th>Маркет ($)</th>
+                            <th>Лотов</th>
                             <th>Steam (чистыми)</th>
                             <th>Штук на бюджет</th>
                             <th>Профит / ROI</th>
@@ -178,6 +179,16 @@
         <section class="calculator-section">
             <h2 class="calc-title">🔍 Сканер арбитража (Backpack.tf ↔ Steam)</h2>
             
+            <div class="form-row">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="tf2-arb-margin">Желаемый чистый профит (%)</label>
+                    <input type="number" id="tf2-arb-margin" value="15" min="0" step="1">
+                </div>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);margin:10px 0;">
+                «Макс. цена покупки» — цена, при которой вы получите указанный профит. Покупай предмет не дороже этой суммы.
+            </div>
+
             <div class="table-container" id="arb-table-container">
                 <table class="pro-table">
                     <thead>
@@ -186,6 +197,7 @@
                             <th>Покупка ($)</th>
                             <th>Steam ($)</th>
                             <th>Чистыми (-13%)</th>
+                            <th>Макс. цена покупки ($)</th>
                             <th>Профит ($ / %)</th>
                         </tr>
                     </thead>
@@ -475,9 +487,11 @@
                 const live = d.live !== false;
                 const mark = live ? "" : "≈";
                 const tip = live ? "" : ' title="ориентировочная цена (ещё не обновлена с ноутбука)"';
+                const lots = d.listings != null ? Number(d.listings) : null;
                 tr.innerHTML = `
                     <td style="font-weight: 600;">${esc(d.name)}</td>
                     <td${tip}>${mark}${(buy * rate).toFixed(2)} ${currency}</td>
+                    <td style="color:var(--text-muted);">${lots != null ? lots : "—"}</td>
                     <td${tip}>${mark}${(steamNet * rate).toFixed(2)} ${currency}</td>
                     <td>${itemsCount} шт.</td>
                     <td><span class="profit-green">${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%</span></td>
@@ -486,7 +500,7 @@
             });
 
             if (!shown) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:16px;">Ничего не найдено — попробуй другой запрос.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:16px;">Ничего не найдено — попробуй другой запрос.</td></tr>';
             }
 
             if (!isPro) {
@@ -545,6 +559,8 @@
 
             const rows = [...arbData, ...customArb];
             let shown = 0;
+            const marginEl = document.getElementById('tf2-arb-margin');
+            const margin = marginEl ? (parseFloat(marginEl.value) || 0) : 15;
 
             rows.forEach((d) => {
                 const buy = Number(d.market_usd != null ? d.market_usd : d.buy);
@@ -553,6 +569,7 @@
                 const net = d.net_steam_usd != null ? d.net_steam_usd : sell * 0.8695;
                 const profit = net - buy;
                 const roi = (profit / buy) * 100;
+                const maxBuy = net / (1 + margin / 100);
                 shown++;
 
                 const tr = document.createElement('tr');
@@ -561,13 +578,14 @@
                     <td>$${buy.toFixed(2)}</td>
                     <td>$${sell.toFixed(2)}</td>
                     <td>$${net.toFixed(2)}</td>
+                    <td title="Максимальная цена покупки при профите ≥ ${margin}%">$${maxBuy.toFixed(2)}</td>
                     <td><span class="profit-green">${profit >= 0 ? '+' : ''}$${profit.toFixed(2)}</span><br><span class="roi-badge">${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%</span></td>
                 `;
                 tbody.appendChild(tr);
             });
 
             if (!shown) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:16px;">Нет данных — не удалось загрузить цены.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:16px;">Нет данных — не удалось загрузить цены.</td></tr>';
             }
 
             if (!isPro) {
@@ -589,6 +607,8 @@
             customArb.push({ name, buy, sell });
             renderArbTable();
         });
+
+        document.getElementById('tf2-arb-margin').addEventListener('input', renderArbTable);
 
         // ==========================================
         // UNBOXING ROI

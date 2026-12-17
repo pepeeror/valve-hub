@@ -94,6 +94,7 @@
                             <th>Предмет</th>
                             <th>Маркет ($)</th>
                             <th>Steam ($)</th>
+                            <th>Лотов</th>
                             <th>На баланс (-13%)</th>
                             <th>Выгода</th>
                         </tr>
@@ -135,6 +136,10 @@
                 </div>
             </div>
 
+            <div style="font-size:12px;color:var(--text-muted);margin-top:12px;">
+                «Макс. цена покупки» — цена, при которой вы получите указанный минимальный профит. Покупай предмет не дороже этой суммы.
+            </div>
+
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; margin-bottom: 10px;">
                 <h3 style="font-size: 16px; color: #fff;">Найденные связки</h3>
                 <button id="btn-add-arb" class="btn" style="width: auto; padding: 6px 12px; font-size: 12px;">+ Добавить связку</button>
@@ -148,6 +153,7 @@
                             <th>Купить за ($)</th>
                             <th>Продать в Steam ($)</th>
                             <th>Чистыми на баланс ($)</th>
+                            <th>Макс. цена покупки ($)</th>
                             <th>Штук на бюджет</th>
                             <th>Профит ($ / %)</th>
                         </tr>
@@ -276,7 +282,7 @@
             else rows.sort((a, b) => (b.bonus_pct || 0) - (a.bonus_pct || 0));
 
             if (!rows.length) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:16px;">Ничего не найдено — попробуй другой запрос.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:16px;">Ничего не найдено — попробуй другой запрос.</td></tr>';
             }
 
             rows.forEach((c) => {
@@ -285,10 +291,12 @@
                 const live = c.live !== false;
                 const mark = live ? "" : "≈";
                 const tip = live ? "" : ' title="ориентировочная цена (ещё не обновлена с ноутбука)"';
+                const lots = c.listings != null ? Number(c.listings) : null;
                 tr.innerHTML = `
                     <td style="font-weight: 600;">${esc(c.name)}</td>
                     <td${tip}>${mark}$${Number(c.market_usd).toFixed(2)}</td>
                     <td${tip}>${mark}$${Number(c.steam_usd).toFixed(2)}</td>
+                    <td style="color:var(--text-muted);">${lots != null ? lots : "—"}</td>
                     <td${tip}>${mark}$${Number(c.net_steam_usd).toFixed(2)}</td>
                     <td><span class="roi-badge">${bonus >= 0 ? '+' : ''}${bonus.toFixed(1)}%</span></td>
                 `;
@@ -399,6 +407,7 @@
 
                 const itemsCount = Math.floor(budget / buy);
                 const totalProfit = itemsCount * profitPerItem;
+                const maxBuy = steamNet / (1 + minProfitPct / 100);
                 shown++;
 
                 const tr = document.createElement('tr');
@@ -407,6 +416,7 @@
                     <td>$${buy.toFixed(2)}</td>
                     <td>$${sell.toFixed(2)}</td>
                     <td>$${steamNet.toFixed(2)}</td>
+                    <td title="Максимальная цена покупки при профите ≥ ${minProfitPct}%">$${maxBuy.toFixed(2)}</td>
                     <td>${itemsCount} шт.</td>
                     <td><span class="profit-green">+$${totalProfit.toFixed(2)}</span><br><span class="roi-badge">+${profitPct.toFixed(1)}%</span></td>
                 `;
@@ -414,7 +424,7 @@
             });
 
             if (!shown) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:16px;">Нет предметов под этот фильтр — снизь «минимальный профит» или обнови цены.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:16px;">Нет предметов под этот фильтр — снизь «минимальный профит» или обнови цены.</td></tr>';
             }
 
             if (!isPro) {
