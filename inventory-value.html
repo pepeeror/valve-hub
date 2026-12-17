@@ -348,19 +348,22 @@
                 box.innerHTML = '<div class="owner-banner" style="border-color:var(--gold);">📭 В выбранной игре инвентарь пуст или закрыт. Переключи вкладку игры выше (CS2 / Dota 2 / TF2).</div>';
                 return;
             }
+            const limited = data.limited || ((parseInt(data.valued) || 0) === 0 && (parseInt(data.count) || 0) > 0);
             const rows = (data.items || []).map(it => {
                 const icon = it.icon ? '<img src="' + esc(it.icon) + '" style="width:22px;height:22px;object-fit:cover;border-radius:3px;">' : '';
+                const hasPrice = Number(it.price) > 0;
                 return '<tr>' +
                     '<td>' + icon + ' <span style="color:#fff;">' + esc(it.name) + '</span></td>' +
                     '<td>' + (parseInt(it.qty) || 0) + '</td>' +
-                    '<td style="font-family:monospace;">$' + Number(it.price || 0).toFixed(2) + '</td>' +
-                    '<td style="font-family:monospace;color:var(--green);">$' + Number(it.total || 0).toFixed(2) + '</td>' +
+                    '<td style="font-family:monospace;">' + (hasPrice ? '$' + Number(it.price).toFixed(2) : '—') + '</td>' +
+                    '<td style="font-family:monospace;color:var(--green);">' + (hasPrice ? '$' + Number(it.total).toFixed(2) : '—') + '</td>' +
                 '</tr>';
             }).join("");
             box.innerHTML =
                 '<div class="owner-banner" style="align-items:flex-start;flex-direction:column;">' +
                 '<div style="font-size:18px;font-weight:800;color:var(--green);">💰 Оценка инвентаря: $' + Number(data.total || 0).toFixed(2) + '</div>' +
                 '<div style="font-size:12px;color:var(--text-muted);">Учтено предметов с ценой: ' + (data.valued || 0) + ' из ' + (data.count || 0) + '</div>' +
+                (limited ? '<div style="font-size:12px;color:var(--gold);margin-top:6px;">⚠️ Steam временно ограничил запросы — часть цен не получена. Попробуй чуть позже.</div>' : '') +
                 '</div>' +
                 '<div style="overflow-x:auto;margin-top:10px;">' +
                 '<table class="inv-table"><thead><tr><th>Предмет</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead><tbody>' + rows + '</tbody></table>' +
