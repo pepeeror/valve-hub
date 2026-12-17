@@ -60,12 +60,13 @@
         <section class="calculator-section">
             <h2 class="calc-title">📈 Живые цены: лучшие предметы CS2 для пополнения Steam</h2>
 
-            <div class="form-row" style="margin-bottom: 10px;">
-                <div class="form-group" style="flex: 2; margin-bottom: 0;">
+            <div class="form-row" style="margin-bottom: 10px; grid-template-columns: 2fr 1fr 1fr 1fr;">
+                <div class="form-group" style="margin-bottom: 0;">
                     <label for="scan-search">Поиск по предмету</label>
-                    <input type="text" id="scan-search" placeholder="Например: Redline, Asiimov, Karambit...">
+                    <input type="text" id="scan-search" placeholder="Например: AWP | Redline (Field-Tested)">
+                    <div style="font-size: 11px; color: var(--gold); margin-top: 6px;">⚠️ Вводите точное английское название предмета, как на Steam Market, — иначе поиск ничего не найдёт.</div>
                 </div>
-                <div class="form-group" style="flex: 1; margin-bottom: 0;">
+                <div class="form-group" style="margin-bottom: 0;">
                     <label for="scan-sort">Сортировка</label>
                     <select id="scan-sort">
                         <option value="bonus">По выгоде (лучшие сверху)</option>
@@ -74,11 +75,17 @@
                         <option value="name">По названию</option>
                     </select>
                 </div>
-                <div class="form-group" style="flex: 1; margin-bottom: 0;">
-                    <button type="button" id="btn-refresh-catalog" class="btn" style="width: 100%; height: 100%;">🔄 Обновить цены</button>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label>&nbsp;</label>
+                    <button type="button" id="btn-scan-lookup" class="btn" style="width: 100%;">🔎 Найти в Steam</button>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label>&nbsp;</label>
+                    <button type="button" id="btn-refresh-catalog" class="btn" style="width: 100%;">🔄 Обновить цены</button>
                 </div>
             </div>
-            <div id="catalog-updated" style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">Загружаю живые цены...</div>
+            <div id="catalog-updated" style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">Загружаю живые цены...</div>
+            <div id="scan-lookup-status" style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;"></div>
 
             <div class="table-container" id="contract-table-container">
                 <table class="pro-table">
@@ -316,6 +323,59 @@
         document.getElementById('scan-search').addEventListener('input', renderContracts);
         document.getElementById('scan-sort').addEventListener('change', renderContracts);
         document.getElementById('btn-refresh-catalog').addEventListener('click', () => loadLive(true));
+
+        // Поиск любого скина CS2 через ноутбук (задача «price»)
+        async function lookupInSteam() {
+            const st = document.getElementById('scan-lookup-status');
+            const q = (document.getElementById('scan-search').value || '').trim();
+            if (q.length < 2) { st.style.color = 'var(--gold)'; st.textContent = 'Введите хотя бы 2 символа.'; return; }
+            st.style.color = 'var(--text-muted)';
+            st.textContent = '⏳ Ищу цену в Steam (через ноутбук)...';
+            try {
+                const api = (window.VH && window.VH.api) || 'https://valvehub-api.pepeeror.workers.dev';
+                const res = await fetch(api + '/api/price-request', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ q, appid: '730' })
+                });
+                const d = await res.json();
+                if (!d.ok) { st.style.color = 'var(--red)'; st.textContent = '⚠️ ' + (d.error || 'Ошибка запроса'); return; }
+                if (d.item) { showFound(d.item); return; }
+                if (!d.jobId) { st.style.color = 'var(--red)'; st.textContent = '⚠️ Сервер не дал задачу. Обнови страницу.'; return; }
+                for (let i = 0; i < 12; i++) {
+                    await new Promise(r => setTimeout(r, 2500));
+                    const r2 = await fetch(api + '/api/price-status?id=' + encodeURIComponent(d.jobId));
+                    const d2 = await r2.json();
+                    if (d2.ok && d2.status === 'done') {
+                        if (d2.data && d2.data.ok && d2.data.item) { showFound(d2.data.item); return; }
+                        st.style.color = 'var(--red)';
+                        st.textContent = '❌ ' + ((d2.data && d2.data.error) || 'Предмет не найден. Проверь точное английское название.');
+                        return;
+                    }
+                    if (d2.status === 'expired') { st.style.color = 'var(--red)'; st.textContent = '❌ ' + (d2.error || 'Ноутбук не ответил'); return; }
+                }
+                st.style.color = 'var(--red)';
+                st.textContent = '❌ Ноутбук не ответил. Проверь, что он включён и скрипт запущен.';
+            } catch (e) {
+                st.style.color = 'var(--red)';
+                st.textContent = '⚠️ Ошибка соединения';
+            }
+        }
+
+        function showFound(item) {
+            const st = document.getElementById('scan-lookup-status');
+            if (!item || !item.name) return;
+            if (!contractsData.some(c => c.name === item.name)) contractsData.unshift(item);
+            if (!arbData.some(c => c.name === item.name)) arbData.unshift(item);
+            const input = document.getElementById('scan-search');
+            input.value = item.name;
+            renderContracts();
+            renderArb();
+            st.style.color = 'var(--green)';
+            st.textContent = '✅ ' + item.name + ' — Steam $' + Number(item.steam_usd).toFixed(2);
+        }
+
+        document.getElementById('btn-scan-lookup').addEventListener('click', lookupInSteam);
+        document.getElementById('scan-search').addEventListener('keydown', e => { if (e.key === 'Enter') lookupInSteam(); });
 
         // Отрисовка арбитража (живые цены каталога + ручные связки)
         function renderArb() {

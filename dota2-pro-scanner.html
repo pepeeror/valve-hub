@@ -170,6 +170,7 @@
         <input type="text" id="steamQuery" placeholder="Введите предмет (Dragonclaw Hook, Manifold Paradox, AWP Asiimov...)" onkeydown="if(event.key==='Enter') searchSteamMarket()" />
         <button class="btn" onclick="searchSteamMarket()">Найти</button>
       </div>
+      <div style="font-size:11px;color:#f59e0b;margin:-8px 0 14px 4px;">⚠️ Вводите точное английское название предмета, как на Steam Market, — иначе поиск ничего не найдёт.</div>
       <div id="marketGrid" class="grid">
         <div class="status-msg">🔎 Поиск по каталогу популярных предметов. <b>Живые цены Steam — в PRO-подписке.</b> Введите название предмета, чтобы увидеть цену и расчёт выгоды пополнения.</div>
       </div>
@@ -299,6 +300,60 @@
       } catch (e) {}
     }
 
+    function marketCardHtml(it) {
+      const listings = it.listings != null ? esc(it.listings) : "—";
+      return `
+          <div class="item-card">
+            <div class="item-top">
+              <div>
+                <div class="hero-name">Лотов в Steam: ${listings}</div>
+                <div class="item-name">${esc(it.name)}</div>
+              </div>
+              <span class="tag">${it.live ? "LIVE STEAM" : "БАЗА"}</span>
+            </div>
+            <div class="prices">
+              <div><span>Цена в Steam</span><strong>$${Number(it.steam_usd).toFixed(2)}</strong></div>
+              <div><span>На баланс (-13%)</span><strong style="color:#10b981">$${Number(it.net_steam_usd).toFixed(2)}</strong></div>
+              <div><span>Ориентир маркета</span><strong>~$${Number(it.market_usd).toFixed(2)}</strong></div>
+              <div><span>Выгода в +</span><strong style="color:#10b981">+${it.bonus_pct}%</strong></div>
+            </div>
+          </div>`;
+    }
+
+    // Поиск любого предмета через ноутбук (когда в каталоге не нашли)
+    async function lookupAnyDotaItem(q, grid) {
+      grid.innerHTML = `<div class="status-msg">В каталоге не нашли — спрашиваю Steam через ноутбук...</div>`;
+      try {
+        const res = await fetch(`${API_BASE}/api/price-request`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ q, appid: "570" })
+        });
+        const d = await res.json();
+        if (!d.ok) { grid.innerHTML = `<div class="status-msg">${esc(d.error || "Ошибка запроса")}</div>`; return; }
+        if (d.item) { const html = marketCardHtml(d.item); grid.innerHTML = html; marketCachePut(q, html); return; }
+        if (!d.jobId) { grid.innerHTML = `<div class="status-msg">Сервер не дал задачу. Обнови страницу.</div>`; return; }
+        for (let i = 0; i < 12; i++) {
+          await new Promise(r => setTimeout(r, 2500));
+          const r2 = await fetch(`${API_BASE}/api/price-status?id=${encodeURIComponent(d.jobId)}`);
+          const d2 = await r2.json();
+          if (d2.ok && d2.status === "done") {
+            if (d2.data && d2.data.ok && d2.data.item) {
+              const html = marketCardHtml(d2.data.item);
+              grid.innerHTML = html;
+              marketCachePut(q, html);
+              return;
+            }
+            grid.innerHTML = `<div class="status-msg">${esc((d2.data && d2.data.error) || "Предмет не найден. Проверь точное английское название.")}</div>`;
+            return;
+          }
+          if (d2.status === "expired") { grid.innerHTML = `<div class="status-msg">${esc(d2.error || "Ноутбук не ответил")}</div>`; return; }
+        }
+        grid.innerHTML = `<div class="status-msg">Ноутбук не ответил. Проверь, что он включён и скрипт запущен.</div>`;
+      } catch (e) {
+        grid.innerHTML = `<div class="status-msg">Ошибка соединения с API.</div>`;
+      }
+    }
+
     async function searchSteamMarket() {
       const q = document.getElementById("steamQuery").value.trim();
       const grid = document.getElementById("marketGrid");
@@ -308,33 +363,18 @@
       }
       const cachedHtml = marketCacheGet(q);
       if (cachedHtml) { grid.innerHTML = cachedHtml; return; }
-      grid.innerHTML = `<div class="status-msg">Запрашиваем цену со Steam Market...</div>`;
+      grid.innerHTML = `<div class="status-msg">Ищем в каталоге...</div>`;
       try {
         const res = await fetch(`${API_BASE}/api/steam-search?q=${encodeURIComponent(q)}`);
         const data = await res.json();
-        if (!data.ok || !data.items.length) {
-          grid.innerHTML = `<div class="status-msg">${esc(data.error || "Предмет не найден.")}</div>`;
+        if (data.ok && Array.isArray(data.items) && data.items.length) {
+          const html = data.items.map(marketCardHtml).join("");
+          grid.innerHTML = html;
+          marketCachePut(q, html);
           return;
         }
-        const html = data.items.map(it => `
-          <div class="item-card">
-            <div class="item-top">
-              <div>
-                <div class="hero-name">Лотов в Steam: ${esc(it.listings)}</div>
-                <div class="item-name">${esc(it.name)}</div>
-              </div>
-              <span class="tag">${it.live ? "LIVE STEAM" : "БАЗА"}</span>
-            </div>
-            <div class="prices">
-              <div><span>Цена в Steam</span><strong>$${it.steam_usd.toFixed(2)}</strong></div>
-              <div><span>На баланс (-13%)</span><strong style="color:#10b981">$${it.net_steam_usd.toFixed(2)}</strong></div>
-              <div><span>Ориентир маркета</span><strong>~$${it.market_usd.toFixed(2)}</strong></div>
-              <div><span>Выгода в +</span><strong style="color:#10b981">+${it.bonus_pct}%</strong></div>
-            </div>
-          </div>
-        `).join("");
-        grid.innerHTML = html;
-        marketCachePut(q, html);
+        // Не нашли в каталоге — пробуем точное название в Steam через ноутбук.
+        await lookupAnyDotaItem(q, grid);
       } catch (e) {
         grid.innerHTML = `<div class="status-msg">Ошибка соединения с API.</div>`;
       }

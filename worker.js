@@ -153,6 +153,16 @@ function validSecret(env, s) {
   return false;
 }
 
+// Дополняет найденную цену расчётными полями (как у каталога).
+function finalizePriceItem(item) {
+  if (!item || !(Number(item.steam_usd) > 0)) return item || null;
+  const s = Number(item.steam_usd);
+  const market = +(s * 0.72).toFixed(2);
+  const net = +(s * 0.87).toFixed(2);
+  const bonus = market > 0 ? +(((net - market) / market) * 100).toFixed(1) : 0;
+  return { ...item, steam_usd: s, market_usd: market, net_steam_usd: net, bonus_pct: bonus, live: true };
+}
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: CORS_HEADERS });
 }
@@ -611,6 +621,52 @@ export default {
       }
     }
 
+    // Поиск цены любого предмета Steam (задача для ноутбука).
+    if (path === "/api/price-request" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const q = (body.q || body.name || "").trim().replace(/\s+/g, " ");
+        const appid = String(body.appid || "570").trim();
+        if (q.length < 2) return jsonResponse({ ok: false, error: "Введите минимум 2 символа" }, 400);
+        if (!["570", "730", "440"].includes(appid)) return jsonResponse({ ok: false, error: "Неизвестная игра" }, 400);
+        if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+
+        try {
+          const cached = await env.VALVEHUB_DB.get(`price_cache:${appid}:${q.toLowerCase()}`, { type: "json" });
+          if (cached && cached.item) return jsonResponse({ ok: true, cached: true, item: cached.item });
+        } catch (e) {}
+
+        const jobId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        const queue = await readQueue(env);
+        const existing = queue.find(j => j.type === "price" && j.appid === appid && String(j.q || "").toLowerCase() === q.toLowerCase());
+        if (existing) return jsonResponse({ ok: true, jobId: existing.jobId, pending: true });
+        queue.push({ jobId, type: "price", q, appid, ts: Date.now() });
+        await env.VALVEHUB_DB.put("inventory_queue", JSON.stringify(queue.slice(-50)));
+        return jsonResponse({ ok: true, jobId, pending: true });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Ошибка запроса" }, 400);
+      }
+    }
+
+    // Статус поиска цены (готово / в процессе).
+    if (path === "/api/price-status") {
+      const jobId = (url.searchParams.get("id") || "").trim();
+      if (!jobId) return jsonResponse({ ok: false, error: "Нет id задачи" }, 400);
+      if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+      try {
+        const result = await env.VALVEHUB_DB.get(`result:${jobId}`, { type: "json" });
+        if (result) {
+          if (result.item) result.item = finalizePriceItem(result.item);
+          return jsonResponse({ ok: true, status: "done", data: result });
+        }
+        const queue = await readQueue(env);
+        if (queue.some(j => j.jobId === jobId)) return jsonResponse({ ok: true, status: "pending" });
+        return jsonResponse({ ok: false, status: "expired", error: "Ноутбук не ответил. Проверь, что он включён и скрипт запущен." });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Ошибка" }, 500);
+      }
+    }
+
     // Ноутбук забирает свежие задачи.
     if (path === "/api/pull-jobs" && request.method === "POST") {
       try {
@@ -637,9 +693,18 @@ export default {
         const jobId = (body.jobId || "").trim();
         if (!jobId) return jsonResponse({ ok: false, error: "Нет jobId" }, 400);
         if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
-        await env.VALVEHUB_DB.put(`result:${jobId}`, JSON.stringify(body.result || {}), { expirationTtl: 900 });
+        const result = body.result || {};
         const queue = await readQueue(env);
-        await env.VALVEHUB_DB.put("inventory_queue", JSON.stringify(queue.filter(j => j.jobId !== jobId)));
+        const job = queue.find(j => j.jobId === jobId);
+        if (job && job.type === "price" && result && result.ok && result.item) {
+          result.item = finalizePriceItem(result.item);
+          try {
+            await env.VALVEHUB_DB.put(`price_cache:${job.appid}:${String(job.q || "").toLowerCase()}`, JSON.stringify({ ts: Date.now(), item: result.item }), { expirationTtl: 21600 });
+          } catch (e) {}
+        }
+        await env.VALVEHUB_DB.put(`result:${jobId}`, JSON.stringify(result), { expirationTtl: 900 });
+        const nextQueue = queue.filter(j => j.jobId !== jobId);
+        await env.VALVEHUB_DB.put("inventory_queue", JSON.stringify(nextQueue));
         return jsonResponse({ ok: true });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Ошибка" }, 400);

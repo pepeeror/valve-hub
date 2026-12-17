@@ -90,10 +90,15 @@
                 </div>
             </div>
 
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
                 <div id="tf2-updated" style="font-size:12px;color:var(--text-muted);">Загружаю живые цены...</div>
-                <input type="text" id="tf2-search" placeholder="Поиск по предмету..." style="max-width:260px;">
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <input type="text" id="tf2-search" placeholder="Например: Strange Australium Ambassador" style="max-width:280px;">
+                    <button type="button" id="btn-tf2-lookup" class="btn" style="width:auto;padding:8px 12px;">🔎 Найти в Steam</button>
+                </div>
             </div>
+            <div style="font-size:11px;color:var(--gold);margin-bottom:6px;">⚠️ Вводите точное английское название предмета, как на Steam Market, — иначе поиск ничего не найдёт.</div>
+            <div id="tf2-lookup-status" style="font-size:12px;color:var(--text-muted);margin-bottom:10px;"></div>
 
             <div class="table-container" id="tf2-table-container">
                 <table class="pro-table">
@@ -720,6 +725,59 @@
         }
 
         document.getElementById('tf2-search').addEventListener('input', renderTF2Table);
+
+        // Поиск любого предмета TF2 через ноутбук (задача «price»)
+        async function lookupTf2InSteam() {
+            const st = document.getElementById('tf2-lookup-status');
+            const q = (document.getElementById('tf2-search').value || '').trim();
+            if (q.length < 2) { st.style.color = 'var(--gold)'; st.textContent = 'Введите хотя бы 2 символа.'; return; }
+            st.style.color = 'var(--text-muted)';
+            st.textContent = '⏳ Ищу цену в Steam (через ноутбук)...';
+            try {
+                const api = (window.VH && window.VH.api) || 'https://valvehub-api.pepeeror.workers.dev';
+                const res = await fetch(api + '/api/price-request', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ q, appid: '440' })
+                });
+                const d = await res.json();
+                if (!d.ok) { st.style.color = 'var(--red)'; st.textContent = '⚠️ ' + (d.error || 'Ошибка запроса'); return; }
+                if (d.item) { showFoundTf2(d.item); return; }
+                if (!d.jobId) { st.style.color = 'var(--red)'; st.textContent = '⚠️ Сервер не дал задачу. Обнови страницу.'; return; }
+                for (let i = 0; i < 12; i++) {
+                    await new Promise(r => setTimeout(r, 2500));
+                    const r2 = await fetch(api + '/api/price-status?id=' + encodeURIComponent(d.jobId));
+                    const d2 = await r2.json();
+                    if (d2.ok && d2.status === 'done') {
+                        if (d2.data && d2.data.ok && d2.data.item) { showFoundTf2(d2.data.item); return; }
+                        st.style.color = 'var(--red)';
+                        st.textContent = '❌ ' + ((d2.data && d2.data.error) || 'Предмет не найден. Проверь точное английское название.');
+                        return;
+                    }
+                    if (d2.status === 'expired') { st.style.color = 'var(--red)'; st.textContent = '❌ ' + (d2.error || 'Ноутбук не ответил'); return; }
+                }
+                st.style.color = 'var(--red)';
+                st.textContent = '❌ Ноутбук не ответил. Проверь, что он включён и скрипт запущен.';
+            } catch (e) {
+                st.style.color = 'var(--red)';
+                st.textContent = '⚠️ Ошибка соединения';
+            }
+        }
+
+        function showFoundTf2(item) {
+            const st = document.getElementById('tf2-lookup-status');
+            if (!item || !item.name) return;
+            if (!tf2Data.some(c => c.name === item.name)) tf2Data.unshift(item);
+            if (!arbData.some(c => c.name === item.name)) arbData.unshift(item);
+            const input = document.getElementById('tf2-search');
+            input.value = item.name;
+            renderTF2Table();
+            renderArbTable();
+            st.style.color = 'var(--green)';
+            st.textContent = '✅ ' + item.name + ' — Steam $' + Number(item.steam_usd).toFixed(2);
+        }
+
+        document.getElementById('btn-tf2-lookup').addEventListener('click', lookupTf2InSteam);
+        document.getElementById('tf2-search').addEventListener('keydown', e => { if (e.key === 'Enter') lookupTf2InSteam(); });
 
         document.getElementById('btn-add-tf2').addEventListener('click', () => {
             const name = prompt('Название предмета:');
