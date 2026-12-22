@@ -121,7 +121,8 @@ const NAV_ITEMS = [
   { href: "tradeup-scan.html", label: "Trade-up скан" },
   { href: "portfolio.html", label: "Портфель" },
   { href: "watchlist.html", label: "Алерты" },
-  { href: "pro.html", label: "PRO+" }
+  { href: "pro.html", label: "PRO+" },
+  { href: "https://t.me/valvehub_news", label: "Telegram", external: true }
 ];
 
 function buildNav() {
@@ -129,14 +130,24 @@ function buildNav() {
   if (!ul) return; // на страницах без шапки (dota2-pro-scanner) меню просто не строится
   const current = location.pathname.split("/").pop() || "index.html";
   ul.innerHTML = NAV_ITEMS.map(item => {
-    const active = item.href === current ? ' class="active"' : "";
-    return '<li><a href="' + item.href + '"' + active + '>' + item.label + '</a></li>';
+    const active = !item.external && item.href === current ? ' class="active"' : "";
+    const external = item.external ? ' target="_blank" rel="noopener"' : "";
+    return '<li><a href="' + item.href + '"' + active + external + '>' + item.label + '</a></li>';
   }).join("");
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   buildNav();
   window.VH.trackPage();
+
+  // Ссылка на Telegram-канал во всех футерах (общий nav.js).
+  document.querySelectorAll("footer").forEach(footer => {
+    if (footer.querySelector('a[href="https://t.me/valvehub_news"]')) return;
+    const p = document.createElement("p");
+    p.style.marginTop = "8px";
+    p.innerHTML = '<a href="https://t.me/valvehub_news" target="_blank" rel="noopener" style="color:var(--accent, #3b82f6);">Telegram-канал VALVE HUB →</a>';
+    footer.appendChild(p);
+  });
 
   // Автоматическое обновление бейджей PRO в шапке
   const proBadge = document.getElementById("nav-pro-status");
