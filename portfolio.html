@@ -141,7 +141,11 @@
             for (var i = 0; i < 90; i++) {
                 await sleep(2000);
                 var st = await fetch(API + "/api/inventory-status?id=" + encodeURIComponent(j.jobId)).then(function (x) { return x.json(); });
-                if (st.status === "done") return st.data || {};
+                if (st.status === "done") {
+                    var d = st.data || {};
+                    if (d.ok === false) throw new Error(d.error || "Ошибка оценки инвентаря");
+                    return d;
+                }
                 if (st.status === "expired") throw new Error(st.error || "Задача истекла");
             }
             throw new Error("Таймаут ожидания оценки");
