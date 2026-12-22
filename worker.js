@@ -1289,8 +1289,8 @@ export default {
         const result = await env.VALVEHUB_DB.get(`result:${jobId}`, { type: "json" });
         if (result) return jsonResponse({ ok: true, status: "done", data: result });
         const queue = await readQueue(env);
-        const pending = queue.some(j => j.jobId === jobId);
-        if (pending) return jsonResponse({ ok: true, status: "pending" });
+        const pendingJob = queue.find(j => j.jobId === jobId);
+        if (pendingJob) return jsonResponse({ ok: true, status: "pending", forPc: !!pendingJob.forPc, takenBy: pendingJob.takenBy || null });
         return jsonResponse({ ok: false, status: "expired", error: "Задача не найдена или истекла. Попробуйте ещё раз." });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Ошибка" }, 500);
@@ -1448,10 +1448,21 @@ export default {
         if (!validSecret(env, body.secret)) {
           return jsonResponse({ ok: false, error: "Нет доступа" }, 403);
         }
+        const agent = body.agent === "pc" ? "pc" : "phone";
         const queue = await readQueue(env);
         const now = Date.now();
-        const pending = queue.filter(j => now - j.ts < 3 * 60 * 1000).slice(0, 5);
-        return jsonResponse({ ok: true, jobs: pending });
+        const eligible = queue.filter(j => {
+          if (!j || now - (j.ts || 0) >= 5 * 60 * 1000) return false;
+          const stale = !j.takenBy || now - (j.takenAt || 0) >= 60000;
+          if (!stale) return false;
+          if (agent === "pc") return !!j.forPc || (!j.takenBy && now - (j.ts || 0) > 30000);
+          return !j.forPc;
+        }).slice(0, 5);
+        if (eligible.length) {
+          for (const j of eligible) { j.takenBy = agent; j.takenAt = now; }
+          await env.VALVEHUB_DB.put("inventory_queue", JSON.stringify(queue));
+        }
+        return jsonResponse({ ok: true, jobs: eligible });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Ошибка" }, 400);
       }
@@ -1467,15 +1478,31 @@ export default {
         const jobId = (body.jobId || "").trim();
         if (!jobId) return jsonResponse({ ok: false, error: "Нет jobId" }, 400);
         if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+        const agent = body.agent === "pc" ? "pc" : "phone";
         const result = body.result || {};
         const queue = await readQueue(env);
         const job = queue.find(j => j.jobId === jobId);
+        if (job && agent === "phone" && result.ok === false) {
+          // Телефон не смог (429 и т.п.) — не закрываем заявку, а передаём ПК-агенту.
+          job.forPc = true;
+          job.phoneError = String(result.error || "Ошибка на телефоне").slice(0, 200);
+          job.takenBy = null;
+          job.takenAt = 0;
+          await env.VALVEHUB_DB.put("inventory_queue", JSON.stringify(queue));
+          return jsonResponse({ ok: true, requeued: true });
+        }
         if (job && job.type === "price" && result && result.ok && result.item) {
           const market = await loadMarket(env);
           result.item = finalizePriceItem(result.item, market);
           try {
             await env.VALVEHUB_DB.put(`price_cache:${job.appid}:${String(job.q || "").toLowerCase()}`, JSON.stringify({ ts: Date.now(), item: result.item }), { expirationTtl: 21600 });
           } catch (e) {}
+        }
+        if (agent === "pc") {
+          result.source = "pc";
+          if (job && job.phoneError) result.phoneError = job.phoneError;
+        } else {
+          result.source = "phone";
         }
         await env.VALVEHUB_DB.put(`result:${jobId}`, JSON.stringify(result), { expirationTtl: 900 });
         const nextQueue = queue.filter(j => j.jobId !== jobId);

@@ -116,7 +116,7 @@
             { id: "570", name: "Dota 2", emoji: "🛡️" },
             { id: "440", name: "TF2", emoji: "🎩" }
         ];
-        var state = { steamid: "", items: [], totals: null, portfolio: null, loaded: false, key: "" };
+        var state = { steamid: "", items: [], totals: null, portfolio: null, loaded: false, key: "", sources: {}, phoneErrors: {}, viaApi: {} };
         function $(id) { return document.getElementById(id); }
         function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
         function fmt(n) { return "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -138,6 +138,7 @@
             });
             var j = await r.json();
             if (!j.ok) throw new Error(j.error || "Ошибка заявки");
+            var pcWait = 0;
             for (var i = 0; i < 90; i++) {
                 await sleep(2000);
                 var st = await fetch(API + "/api/inventory-status?id=" + encodeURIComponent(j.jobId)).then(function (x) { return x.json(); });
@@ -147,6 +148,10 @@
                     return d;
                 }
                 if (st.status === "expired") throw new Error(st.error || "Задача истекла");
+                if (st.status === "pending" && st.forPc) {
+                    pcWait += 2;
+                    if (pcWait >= 60) throw new Error("Телефон не смог, а ПК-агент не отвечает. Попробуй позже.");
+                }
             }
             throw new Error("Таймаут ожидания оценки");
         }
@@ -158,6 +163,7 @@
 
         async function loadAll(steamid) {
             state.loaded = false; state.items = [];
+            state.sources = {}; state.phoneErrors = {}; state.viaApi = {};
             setStatus("⏳ Оцениваю инвентарь CS2, Dota 2, TF2... это может занять до пары минут", "#fbbf24");
             var byGame = {}, items = [], total = 0, count = 0, valued = 0, errors = [];
             for (var gi = 0; gi < GAMES.length; gi++) {
@@ -165,6 +171,9 @@
                 setStatus("⏳ " + g.emoji + " " + g.name + " — запрашиваю оценку инвентаря...", "#fbbf24");
                 try {
                     var data = await getInv(steamid, g.id);
+                    if (data.source) state.sources[g.id] = data.source;
+                    if (data.viaApi) state.viaApi[g.id] = true;
+                    if (data.phoneError) state.phoneErrors[g.id] = data.phoneError;
                     var t = Number(data.total) || 0;
                     byGame[g.id] = { total: +t.toFixed(2), count: Number(data.count) || 0 };
                     total += t; count += Number(data.count) || 0; valued += Number(data.valued) || 0;
@@ -183,7 +192,11 @@
                 if (res.ok) state.portfolio = res.portfolio;
             } catch (e) {}
             try { history.replaceState(null, "", location.pathname + "?steamid=" + steamid); } catch (e) {}
-            setStatus("✅ Готово" + (errors.length ? " (не все игры: " + errors.join(" | ") + ")" : "") + ". Снапшот сохранён.", "var(--text-muted)");
+            var srcParts = [];
+            for (var sg = 0; sg < GAMES.length; sg++) {
+                if (byGame[GAMES[sg].id]) srcParts.push(GAMES[sg].name + " — " + sourceLabel(GAMES[sg].id));
+            }
+            setStatus("✅ Готово" + (errors.length ? " (не все игры: " + errors.join(" | ") + ")" : "") + (srcParts.length ? ". Оценка: " + srcParts.join("; ") + "." : "") + " Снапшот сохранён.", "var(--text-muted)");
             $("pf-dash").style.display = "block";
             renderAll();
         }
@@ -205,12 +218,20 @@
             }).join("");
         }
 
+        function sourceLabel(gid) {
+            var s = state.sources[gid];
+            if (s === "pc") return "через ПК" + (state.phoneErrors[gid] ? " (телефон не смог: " + state.phoneErrors[gid] + ")" : "");
+            if (s === "phone") return "через телефон" + (state.viaApi[gid] ? " (официальный API)" : "");
+            return "";
+        }
+
         function renderGames() {
             var t = state.totals || {};
             var bgv = t.byGame || {};
             $("pf-games").innerHTML = GAMES.map(function (g) {
                 var d = bgv[g.id] || { total: 0, count: 0 };
-                return '<div class="pf-game">' + g.emoji + ' <b>' + g.name + '</b>: ' + fmt(d.total) + ' <span style="color:var(--text-muted)">· ' + (d.count || 0) + ' поз.</span></div>';
+                var sl = sourceLabel(g.id);
+                return '<div class="pf-game">' + g.emoji + ' <b>' + g.name + '</b>: ' + fmt(d.total) + ' <span style="color:var(--text-muted)">· ' + (d.count || 0) + ' поз.' + (sl ? ' · ' + esc(sl) : '') + '</span></div>';
             }).join("");
         }
 
