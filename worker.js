@@ -1269,6 +1269,7 @@ export default {
         const body = await request.json();
         const steamid = String(body.steamid || "").trim();
         const appid = String(body.appid || "730").trim();
+        const fresh = body.fresh === true; // кнопка «Обновить»: не отдавать кэш
         if (!/^\d{17}$/.test(steamid)) return jsonResponse({ ok: false, error: "Укажите SteamID64 (17 цифр). Профиль должен быть открытым." }, 400);
         if (!["730", "570", "440"].includes(appid)) return jsonResponse({ ok: false, error: "Неизвестная игра" }, 400);
         if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
@@ -1284,12 +1285,14 @@ export default {
 
         // Свежий готовый результат (10 минут) отдаём мгновенно, без новой задачи телефону.
         const cacheKey = "inv_cache_v2:" + steamid + ":" + appid;
-        try {
-          const cached = await env.VALVEHUB_DB.get(cacheKey, { type: "json" });
-          if (cached && cached.data && Date.now() - (cached.ts || 0) < 10 * 60 * 1000) {
-            return jsonResponse({ ok: true, cached: true, data: cached.data });
-          }
-        } catch (e) {}
+        if (!fresh) {
+          try {
+            const cached = await env.VALVEHUB_DB.get(cacheKey, { type: "json" });
+            if (cached && cached.data && Date.now() - (cached.ts || 0) < 10 * 60 * 1000) {
+              return jsonResponse({ ok: true, cached: true, data: cached.data });
+            }
+          } catch (e) {}
+        }
 
         const queue = await readQueue(env);
         const active = queue.filter(j => j && Date.now() - (j.ts || 0) < 5 * 60 * 1000);
@@ -1316,7 +1319,10 @@ export default {
         if (result) return jsonResponse({ ok: true, status: "done", data: result });
         const queue = await readQueue(env);
         const pendingJob = queue.find(j => j.jobId === jobId);
-        if (pendingJob) return jsonResponse({ ok: true, status: "pending", forPc: !!pendingJob.forPc, takenBy: pendingJob.takenBy || null });
+        if (pendingJob) return jsonResponse({
+          ok: true, status: "pending", forPc: !!pendingJob.forPc,
+          takenBy: pendingJob.takenBy || null, phoneError: pendingJob.phoneError || null
+        });
         return jsonResponse({ ok: false, status: "expired", error: "Задача не найдена или истекла. Попробуйте ещё раз." });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Ошибка" }, 500);
@@ -1508,7 +1514,7 @@ export default {
         const result = body.result || {};
         const queue = await readQueue(env);
         const job = queue.find(j => j.jobId === jobId);
-        if (job && agent === "phone" && result.ok === false) {
+        if (job && agent === "phone" && result.ok === false && result.retryable !== false) {
           // Телефон не смог (429 и т.п.) — не закрываем заявку, а передаём ПК-агенту.
           job.forPc = true;
           job.phoneError = String(result.error || "Ошибка на телефоне").slice(0, 200);

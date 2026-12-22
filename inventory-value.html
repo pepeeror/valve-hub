@@ -47,6 +47,7 @@
         }
         .g-tab:hover { border-color: var(--accent); color: #fff; }
         .g-tab.active { background: rgba(59,130,246,.16); border-color: var(--accent); color: #fff; }
+        .g-tab:disabled { opacity: .5; cursor: wait; }
 
         .lookup-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
         .lookup-row input { flex: 1 1 300px; min-width: 0; }
@@ -90,6 +91,8 @@
         }
         .c-btn:hover { color: #fff; border-color: var(--gold); }
         .c-btn.active { border-color: var(--gold); color: var(--gold); background: rgba(245,158,11,.12); }
+        .c-btn:disabled { opacity: .5; cursor: wait; }
+        #btn-refresh { color: var(--accent); border-color: rgba(59,130,246,.35); }
 
         .total-card {
             background: linear-gradient(135deg, rgba(16,185,129,.12), rgba(16,185,129,.02));
@@ -174,6 +177,7 @@
                     <button type="button" class="c-btn" data-cur="RUB">₽ RUB</button>
                     <button type="button" class="c-btn" data-cur="KZT">₸ KZT</button>
                 </div>
+                <button type="button" id="btn-refresh" class="c-btn" title="Запросить свежий инвентарь без 10-минутного кэша">↻ Обновить</button>
             </div>
 
             <div class="total-card">
@@ -197,6 +201,10 @@
                     </thead>
                     <tbody id="inv-tbody"></tbody>
                 </table>
+            </div>
+
+            <div id="more-wrap" style="text-align:center; margin-top:12px;" hidden>
+                <button type="button" id="btn-more" class="c-btn">Показать ещё</button>
             </div>
 
             <p class="hint" id="result-foot"></p>
@@ -226,6 +234,7 @@
         let autoTimer = null;
         let lastAuto = "";
         let busy = false;
+        let visibleLimit = 100;
 
         const $ = (id) => document.getElementById(id);
         const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -273,12 +282,17 @@
             const btn = $("btn-load-inv");
             btn.disabled = busy;
             btn.textContent = busy ? "⏳ Загружаем..." : "Проверить профиль";
+            $("btn-refresh").disabled = busy;
+            $("btn-more").disabled = busy;
+            document.querySelectorAll(".g-tab").forEach(b => b.disabled = busy);
         }
 
         function hideResult() {
             result = null;
+            visibleLimit = 100;
             $("result-section").hidden = true;
             $("inv-tbody").innerHTML = "";
+            $("more-wrap").hidden = true;
         }
 
         function setCur(cur) {
@@ -289,6 +303,7 @@
 
         function pickGame(app) {
             if (app === currentApp) return;
+            if (busy) return;
             currentApp = app;
             document.querySelectorAll(".g-tab").forEach(b => b.classList.toggle("active", Number(b.dataset.app) === app));
             if (!lastSteamId) return;
@@ -324,9 +339,10 @@
         function renderResultView() {
             if (!result) return;
             const d = result;
-            const items = Array.isArray(d.items) ? d.items : [];
+            const allItems = Array.isArray(d.items) ? d.items : [];
+            const items = allItems.slice(0, visibleLimit);
             const total = Number(d.total || 0);
-            const shown = items.length;
+            const shown = allItems.length;
             const count = Number(d.count != null ? d.count : shown);
             const valued = Number(d.valued || 0);
             const marketable = d.marketable_count != null ? Number(d.marketable_count) : null;
@@ -345,7 +361,7 @@
                     " предметов (только распознанные продаваемые). Инвентарь Steam мог ответить 429 — это запасной путь.");
             }
             if (d.limited) notes.push("Steam ограничил запросы цен — часть стоимости не учтена. Попробуй позже.");
-            if (items.some(it => it.marketable === false)) {
+            if (allItems.some(it => it.marketable === false)) {
                 notes.push("Есть предметы, которые нельзя продать на Торговой площадке: они показаны с ценой «—» и не входят в сумму.");
             }
             if (d.source === "pc") notes.push("Ответ получен через ПК-агент — телефонный агент не смог (например, лимит Steam).");
@@ -372,8 +388,17 @@
                 '</tr>';
             }).join("");
 
+            const left = allItems.length - items.length;
+            if (left > 0) {
+                $("more-wrap").hidden = false;
+                $("btn-more").textContent = "Показать ещё " + Math.min(100, left) + " (осталось " + left + ")";
+            } else {
+                $("more-wrap").hidden = true;
+            }
+
             const src = d.source === "pc" ? "ПК-агент (страховка)" : "телефон";
             $("result-foot").textContent = "Источник инвентаря: " + src +
+                ". Показано позиций: " + items.length + " из " + allItems.length +
                 ". Рыночная оценка — ориентир по минимальным ценам Skinport для продаваемых предметов; " +
                 "она не учитывает комиссии площадок, ликвидность и возможные ограничения на вывод. Не является публичной офертой.";
         }
@@ -390,18 +415,19 @@
                 return;
             }
             result = d;
+            visibleLimit = 100;
             $("result-section").hidden = false;
             renderResultView();
             setStatus("✅ Инвентарь загружен. Показаны все найденные позиции.", "ok");
         }
 
-        async function showInventoryFor(steamid, appid, my) {
+        async function showInventoryFor(steamid, appid, my, fresh) {
             let d;
             try {
                 d = await fetchJSON(API_BASE + "/api/inventory-request", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ steamid: steamid, appid: String(appid) })
+                    body: JSON.stringify({ steamid: steamid, appid: String(appid), fresh: fresh === true })
                 }, 15000);
             } catch (e) {
                 if (my === lookupSeq) setStatus("⚠️ Не удалось связаться с API: " + esc(e.message), "err");
@@ -443,7 +469,18 @@
                 }
                 const who = s && s.takenBy === "pc" ? "ПК-агент (страховка)" : (s && s.takenBy === "phone" ? "телефон" : "");
                 const secs = Math.round((i + 1) * POLL_MS / 1000);
-                if (my === lookupSeq) setStatus("⏳ " + (who ? "Обрабатывает " + who : "Ждём, пока телефон возьмёт задачу") + "… " + secs + " с.", "");
+                if (my === lookupSeq) {
+                    if (who) {
+                        setStatus("⏳ Обрабатывает " + who + "… " + secs + " с.", "");
+                    } else if (s && s.forPc) {
+                        const why = s.phoneError ? " (" + esc(String(s.phoneError).slice(0, 200)) + ")" : "";
+                        setStatus("⚠️ Телефон не смог" + why + " — задача передана ПК-агенту. Ждём… " + secs + " с.", "warn");
+                    } else if (secs >= 6) {
+                        setStatus("⚠️ Задача в очереди уже " + secs + " с, но телефон её не взял. Проверь, что Redmi Note 5 включён, Termux работает и есть интернет.", "warn");
+                    } else {
+                        setStatus("⏳ Задача отправлена. Ждём, пока телефонный агент возьмёт её из очереди… " + secs + " с.", "");
+                    }
+                }
             }
             if (my === lookupSeq) setStatus("⚠️ Не дождались ответа за 2 минуты. Проверь, что Redmi Note 5 включён и агент работает.", "err");
         }
@@ -479,6 +516,20 @@
             }
         }
 
+        async function refreshInventory() {
+            if (!lastSteamId || busy) return;
+            const my = ++lookupSeq;
+            setBusy(true);
+            setStatus("⏳ Запросили свежий инвентарь без кэша — ждём телефон...", "");
+            try {
+                await showInventoryFor(lastSteamId, currentApp, my, true);
+            } catch (e) {
+                if (my === lookupSeq) setStatus("⚠️ Ошибка обновления: " + esc(e.message), "err");
+            } finally {
+                if (my === lookupSeq) setBusy(false);
+            }
+        }
+
         async function initRates() {
             try {
                 const d = await fetchJSON(API_BASE + "/api/prices", {}, 10000);
@@ -494,6 +545,12 @@
             document.querySelectorAll(".g-tab").forEach(b => b.addEventListener("click", () => pickGame(Number(b.dataset.app))));
             document.querySelectorAll(".c-btn[data-cur]").forEach(b => b.addEventListener("click", () => setCur(b.dataset.cur)));
             $("btn-load-inv").addEventListener("click", checkProfile);
+            $("btn-refresh").addEventListener("click", refreshInventory);
+            $("btn-more").addEventListener("click", () => {
+                if (!result) return;
+                visibleLimit += 100;
+                renderResultView();
+            });
             $("inv-steam-q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); checkProfile(); } });
             $("inv-steam-q").addEventListener("input", () => {
                 clearTimeout(autoTimer);
