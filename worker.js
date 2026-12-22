@@ -264,7 +264,7 @@ const TG_MAIN_KB = {
 
 const TG_HELP =
   "👋 <b>VALVE HUB</b> — бот-помощник.\n\n" +
-  "🔑 /buy — заявка на PRO-ключ (оплата через администратора)\n" +
+  "🔑 /buy — заявка на ключ (PRO — 10 BYN/мес, PRO+ — 15 BYN/мес)\n" +
   "📋 /mykeys — мои ключи\n" +
   "🔔 /watch &lt;название&gt; &lt;цена&gt; — следить за ценой Steam\n" +
   "   напр.: <code>/watch AWP | Atheris (Field-Tested) 5</code>\n" +
@@ -281,6 +281,7 @@ const TG_PRO_TEXT =
   "• 🔎 Автосканер выгодных trade-up контрактов\n" +
   "• 📈 История цен\n" +
   "• 🔔 Безлимитные Telegram-алерты (PRO — 10, бесплатно — 1)\n\n" +
+  "Цены: PRO — 10 BYN/мес, PRO+ — 15 BYN/мес.\n\n" +
   "Оформить: кнопка «Купить PRO+» или <code>/buy PRO+</code> (оплата через администратора).\n" +
   "Привязать уже есть ключ: <code>/link VH-XXXXXXXX</code>";
 
@@ -306,15 +307,16 @@ function tgIsAdmin(env, chatId) {
 
 async function tgNewOrder(env, chatId, from, plan) {
   const planName = /pro\s*\+/i.test(String(plan || "")) ? "PRO+" : "PRO";
+  const price = planName === "PRO+" ? 15 : 10;
   const id = "O" + Math.random().toString(36).slice(2, 8).toUpperCase();
   const rec = { id, chatId, username: (from && from.username) || "", first: (from && from.first_name) || "", plan: planName, status: "new", ts: Date.now() };
   await env.VALVEHUB_DB.put("tg_order:" + id, JSON.stringify(rec));
   await tgSend(env, chatId,
-    "🧾 Заявка <b>" + id + "</b> создана.\nТариф: " + planName + ".\n\n" +
+    "🧾 Заявка <b>" + id + "</b> создана.\nТариф: " + planName + " — " + price + " BYN/мес.\n\n" +
     "Оплата подтверждается администратором. После подтверждения ключ придёт сюда.", TG_MAIN_KB);
   if (env.TG_ADMIN_CHAT_ID) {
     await tgSend(env, env.TG_ADMIN_CHAT_ID,
-      "🆕 Заявка <b>" + id + "</b> на " + planName + "\nот @" + tgEsc(rec.username || "—") + " (chat " + chatId + ")\n\n" +
+      "🆕 Заявка <b>" + id + "</b> на " + planName + " — " + price + " BYN/мес\nот @" + tgEsc(rec.username || "—") + " (chat " + chatId + ")\n\n" +
       "Выдать ключ: /approve " + id + "\nОтклонить: /reject " + id,
       { inline_keyboard: [[
         { text: "✅ Выдать ключ", callback_data: "adm_approve:" + id },
