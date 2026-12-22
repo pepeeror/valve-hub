@@ -34,7 +34,17 @@
             <div id="ts-meta" style="font-size:12px;color:var(--text-muted);margin-top:8px;">Загружаю данные сканера...</div>
         </div>
 
-        <section class="calculator-section">
+        <section id="ts-gate" class="calculator-section">
+            <h2 class="calc-title">🔐 Доступ PRO+</h2>
+            <p style="color:var(--text-muted);font-size:13px;margin-bottom:10px;">Автосканер trade-up — функция тарифа <b>PRO+</b>. Введи PRO+ ключ (тот же, что активируешь в PRO-сканере).</p>
+            <div class="form-row" style="margin-bottom:0;">
+                <div class="form-group" style="flex:3;margin:0;"><label for="ts-key">PRO+ ключ</label><input type="text" id="ts-key" placeholder="VH-XXXXXXXX" autocomplete="off"></div>
+                <div class="form-group" style="flex:1;margin:0;display:flex;align-items:flex-end;"><button type="button" id="ts-key-btn" class="btn" style="width:100%;">Войти</button></div>
+            </div>
+            <div id="ts-key-msg" style="margin-top:8px;font-size:13px;color:var(--text-muted);"></div>
+        </section>
+
+        <section id="ts-main" class="calculator-section" style="display:none;">
             <div class="form-row">
                 <div class="form-group"><label for="ts-budget">Максимум за входы, $</label><input type="number" id="ts-budget" min="0" step="0.01" placeholder="без ограничений"></div>
                 <div class="form-group"><label for="ts-roi">Минимальный ROI, %</label><input type="number" id="ts-roi" step="0.1" value="0"></div>
@@ -57,20 +67,26 @@
         <p>&copy; 2026 VALVE HUB — инструменты для трейдеров CS2, Dota 2 и TF2</p>
     </footer>
 
-    <script src="tradeup-scan.js"></script>
     <script>
     (function () {
-        var S = window.VH_TRADEUP_SCAN;
-        if (!S || !S.contracts) { document.getElementById("ts-meta").textContent = "Данные сканера не загружены."; return; }
+        var API = "https://valvehub-api.pepeeror.workers.dev";
+        var S = null;
         function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
         function fmt(n) { return "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-        document.getElementById("ts-meta").textContent = "Скан от " + new Date(S.generated).toLocaleString("ru-RU") + " · контрактов: " + S.total + " · прибыльных (ROI>0, покрытие ≥60%): " + S.good;
-
-        var transitions = [];
-        S.contracts.forEach(function (c) { var k = c.from + " → " + c.to; if (transitions.indexOf(k) === -1) transitions.push(k); });
-        transitions.sort();
-        var sel = document.getElementById("ts-rarity");
-        transitions.forEach(function (t) { var o = document.createElement("option"); o.value = t; o.textContent = t; sel.appendChild(o); });
+        function kmsg(t, c) { var el = document.getElementById("ts-key-msg"); el.textContent = t || ""; if (c) el.style.color = c; }
+        function initData(data) {
+            S = data;
+            document.getElementById("ts-meta").textContent = "Скан от " + new Date(S.generated).toLocaleString("ru-RU") + " · контрактов: " + S.total + " · прибыльных (ROI>0, покрытие ≥60%): " + S.good;
+            var transitions = [];
+            S.contracts.forEach(function (c) { var k = c.from + " → " + c.to; if (transitions.indexOf(k) === -1) transitions.push(k); });
+            transitions.sort();
+            var sel = document.getElementById("ts-rarity");
+            sel.innerHTML = '<option value="">Все</option>';
+            transitions.forEach(function (t) { var o = document.createElement("option"); o.value = t; o.textContent = t; sel.appendChild(o); });
+            document.getElementById("ts-gate").style.display = "none";
+            document.getElementById("ts-main").style.display = "block";
+            render();
+        }
 
         function render() {
             var budget = parseFloat(document.getElementById("ts-budget").value);
@@ -102,7 +118,40 @@
         document.getElementById("ts-budget").addEventListener("input", render);
         document.getElementById("ts-roi").addEventListener("input", render);
         document.getElementById("ts-rarity").addEventListener("change", render);
-        render();
+
+        async function loadScan() {
+            try {
+                var r = await fetch(API + "/api/tradeup-scan?key=" + encodeURIComponent(localStorage.getItem("vh_pro_key") || "")).then(function (x) { return x.json(); });
+                if (r.ok && r.scan) initData(r.scan);
+                else kmsg("❌ " + (r.error || "Не удалось получить скан"), "var(--red)");
+            } catch (e) { kmsg("Ошибка связи с сервером", "var(--red)"); }
+        }
+        async function checkKey(raw, silent) {
+            var k = String(raw || "").trim().toUpperCase();
+            if (!k) { if (!silent) kmsg("Введи PRO+ ключ."); return; }
+            try {
+                var r = await fetch(API + "/api/key-info", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: k }) }).then(function (x) { return x.json(); });
+                if (r.ok && r.valid && r.plan === "PRO+") {
+                    try {
+                        localStorage.setItem("vh_pro_key", k); localStorage.setItem("vh_pro_plan", "PRO+");
+                        localStorage.setItem("vh_pro_active", "1");
+                        if (r.expires) localStorage.setItem("vh_pro_expires", String(r.expires));
+                    } catch (e) {}
+                    kmsg("");
+                    await loadScan();
+                    return;
+                }
+                if (r.ok && r.valid) kmsg("Этот ключ — " + r.plan + ". Для автосканера нужен PRO+.", "#fbbf24");
+                else kmsg("❌ " + (r.error || "Неверный ключ"), "var(--red)");
+            } catch (e) { kmsg("Ошибка связи с сервером", "var(--red)"); }
+        }
+        document.getElementById("ts-key-btn").addEventListener("click", function () { checkKey(document.getElementById("ts-key").value, false); });
+        document.getElementById("ts-key").addEventListener("keydown", function (e) { if (e.key === "Enter") checkKey(document.getElementById("ts-key").value, false); });
+        (function init() {
+            var saved = "";
+            try { saved = (localStorage.getItem("vh_pro_key") || "").trim(); } catch (e) {}
+            if (saved) { document.getElementById("ts-key").value = saved; checkKey(saved, true); }
+        })();
     })();
     </script>
     <script src="nav.js"></script>

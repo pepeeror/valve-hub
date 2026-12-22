@@ -38,6 +38,7 @@ window.VH = {
       localStorage.removeItem("vh_pro_active");
       localStorage.removeItem("vh_pro_key");
       localStorage.removeItem("vh_pro_expires");
+      localStorage.removeItem("vh_pro_plan");
       localStorage.removeItem("valvehub_pro_unlocked");
       return false;
     }
@@ -59,6 +60,7 @@ window.VH = {
         localStorage.setItem("vh_pro_active", "1");
         localStorage.setItem("vh_pro_key", key);
         localStorage.setItem("vh_pro_expires", data.expires ? String(data.expires) : "");
+        localStorage.setItem("vh_pro_plan", data.plan || "");
       }
       return data;
     } catch (e) {
@@ -118,7 +120,8 @@ const NAV_ITEMS = [
   { href: "inventory-value.html", label: "Инвентарь" },
   { href: "tradeup-scan.html", label: "Trade-up скан" },
   { href: "portfolio.html", label: "Портфель" },
-  { href: "watchlist.html", label: "Алерты" }
+  { href: "watchlist.html", label: "Алерты" },
+  { href: "pro.html", label: "PRO+" }
 ];
 
 function buildNav() {

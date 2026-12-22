@@ -42,7 +42,22 @@
             <p style="color:var(--text-muted);">Оцени инвентарь CS2, Dota 2 и TF2, укажи вложенную сумму — увидишь прибыль, ROI и историю стоимости.</p>
         </div>
 
-        <section class="calculator-section">
+        <section id="pf-gate" class="calculator-section">
+            <h2 class="calc-title">🔐 Доступ PRO+</h2>
+            <p style="color:var(--text-muted);font-size:13px;margin-bottom:10px;">Портфель и P&amp;L — функция тарифа <b>PRO+</b>. Введи PRO+ ключ (тот же, что активируешь в PRO-сканере).</p>
+            <div class="form-row" style="margin-bottom:0;">
+                <div class="form-group" style="flex:3;margin:0;">
+                    <label for="pf-key">PRO+ ключ</label>
+                    <input type="text" id="pf-key" placeholder="VH-XXXXXXXX" autocomplete="off">
+                </div>
+                <div class="form-group" style="flex:1;margin:0;display:flex;align-items:flex-end;">
+                    <button type="button" id="pf-key-btn" class="btn" style="width:100%;">Войти</button>
+                </div>
+            </div>
+            <div id="pf-key-msg" style="margin-top:8px;font-size:13px;color:var(--text-muted);"></div>
+        </section>
+
+        <section id="pf-main" class="calculator-section" style="display:none;">
             <div class="form-row" style="margin-bottom:0;">
                 <div class="form-group" style="flex:3;margin:0;">
                     <label for="pf-steamid">SteamID64 или ссылка на профиль</label>
@@ -101,7 +116,7 @@
             { id: "570", name: "Dota 2", emoji: "🛡️" },
             { id: "440", name: "TF2", emoji: "🎩" }
         ];
-        var state = { steamid: "", items: [], totals: null, portfolio: null, loaded: false };
+        var state = { steamid: "", items: [], totals: null, portfolio: null, loaded: false, key: "" };
         function $(id) { return document.getElementById(id); }
         function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
         function fmt(n) { return "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -159,7 +174,7 @@
             try {
                 var res = await fetch(API + "/api/portfolio", {
                     method: "POST", headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ steamid: steamid, snapshot: state.totals })
+                    body: JSON.stringify({ key: state.key, steamid: steamid, snapshot: state.totals })
                 }).then(function (x) { return x.json(); });
                 if (res.ok) state.portfolio = res.portfolio;
             } catch (e) {}
@@ -274,7 +289,7 @@
         async function loadSaved(steamid) {
             state.steamid = steamid;
             try {
-                var r = await fetch(API + "/api/portfolio?steamid=" + steamid).then(function (x) { return x.json(); });
+                var r = await fetch(API + "/api/portfolio?steamid=" + steamid + "&key=" + encodeURIComponent(state.key)).then(function (x) { return x.json(); });
                 if (r.ok && r.portfolio) {
                     state.portfolio = r.portfolio;
                     if (r.portfolio.last) state.totals = r.portfolio.last;
@@ -297,7 +312,7 @@
             var v = $("pf-cost").value;
             var cost = v === "" ? null : Number(v);
             if (cost !== null && !(cost >= 0)) { alert("Введи сумму ≥ 0"); return; }
-            var r = await fetch(API + "/api/portfolio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ steamid: state.steamid, cost: cost }) }).then(function (x) { return x.json(); });
+            var r = await fetch(API + "/api/portfolio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: state.key, steamid: state.steamid, cost: cost }) }).then(function (x) { return x.json(); });
             if (r.ok) { state.portfolio = r.portfolio; renderAll(); } else alert(r.error || "Ошибка");
         });
 
@@ -314,10 +329,40 @@
             document.body.appendChild(a); a.click(); a.remove();
         });
 
-        (function init() {
-            var p = new URLSearchParams(location.search);
-            var sid = extractSteamId(p.get("steamid") || "");
+        function setKeyMsg(t, c) { var s = $("pf-key-msg"); s.textContent = t; if (c) s.style.color = c; }
+        function unlockPortfolio() {
+            $("pf-gate").style.display = "none";
+            $("pf-main").style.display = "block";
+            var sid = extractSteamId(new URLSearchParams(location.search).get("steamid") || "");
             if (sid) { $("pf-steamid").value = sid; loadSaved(sid); }
+        }
+        async function checkPortfolioKey(raw, silent) {
+            var k = String(raw || "").trim().toUpperCase();
+            if (!k) { if (!silent) setKeyMsg("Введи PRO+ ключ."); return false; }
+            try {
+                var r = await fetch(API + "/api/key-info", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: k }) }).then(function (x) { return x.json(); });
+                if (r.ok && r.valid && r.plan === "PRO+") {
+                    state.key = k;
+                    try {
+                        localStorage.setItem("vh_pro_key", k); localStorage.setItem("vh_pro_plan", "PRO+");
+                        localStorage.setItem("vh_pro_active", "1");
+                        if (r.expires) localStorage.setItem("vh_pro_expires", String(r.expires));
+                    } catch (e) {}
+                    $("pf-key").value = k;
+                    unlockPortfolio();
+                    return true;
+                }
+                if (r.ok && r.valid) setKeyMsg("Этот ключ — " + r.plan + ". Для портфеля нужен PRO+.", "#fbbf24");
+                else setKeyMsg("❌ " + (r.error || "Неверный ключ"), "var(--red)");
+                return false;
+            } catch (e) { setKeyMsg("Ошибка связи с сервером", "var(--red)"); return false; }
+        }
+        $("pf-key-btn").addEventListener("click", function () { checkPortfolioKey($("pf-key").value, false); });
+        $("pf-key").addEventListener("keydown", function (e) { if (e.key === "Enter") checkPortfolioKey($("pf-key").value, false); });
+        (function init() {
+            var saved = "";
+            try { saved = (localStorage.getItem("vh_pro_key") || "").trim(); } catch (e) {}
+            if (saved) { $("pf-key").value = saved; checkPortfolioKey(saved, true); }
         })();
 
         window.addEventListener("resize", function () { if (state.totals) renderChart(); });

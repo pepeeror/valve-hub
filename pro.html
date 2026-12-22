@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PRO+ — максимальный доступ | VALVE HUB</title>
+    <meta name="description" content="PRO+ от VALVE HUB: портфель и P&L, автосканер выгодных trade-up контрактов, история цен и безлимитные Telegram-алерты.">
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        .pro-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; margin:16px 0 22px; }
+        .pro-card { background:var(--bg-card,#151b26); border:1px solid var(--border,#263042); border-radius:14px; padding:16px 18px; }
+        .pro-card h3 { margin:0 0 6px; font-size:17px; }
+        .pro-card p { margin:0; color:var(--text-muted,#94a3b8); font-size:13px; line-height:1.55; }
+        .pro-table { width:100%; border-collapse:collapse; font-size:13px; }
+        .pro-table th, .pro-table td { padding:8px 10px; border-bottom:1px solid rgba(148,163,184,.14); text-align:left; }
+        .pro-table th { font-size:11px; text-transform:uppercase; color:var(--text-muted,#94a3b8); }
+        .pro-table th:not(:first-child), .pro-table td:not(:first-child) { text-align:center; }
+        .pro-yes { color:#4ade80; font-weight:700; } .pro-no { color:#94a3b8; }
+        .pro-cta { display:inline-block; margin-top:14px; background:linear-gradient(90deg,#f59e0b,#f97316); color:#111; font-weight:800; padding:12px 22px; border-radius:12px; text-decoration:none; }
+    </style>
+</head>
+<body>
+<header>
+    <div class="nav-container">
+        <a href="index.html" class="logo">VALVE<span>HUB</span></a>
+        <ul class="nav-links"></ul>
+    </div>
+</header>
+<main>
+    <div style="margin-bottom:22px;">
+        <h1 style="font-size:28px;margin-bottom:10px;">💎 PRO+ — максимальный доступ</h1>
+        <p style="color:var(--text-muted);">Для трейдеров, которым нужны не только цифры, но и аналитика, сканеры и сигналы. Всё в одном месте: CS2, Dota 2 и TF2.</p>
+    </div>
+
+    <div class="pro-grid">
+        <div class="pro-card"><h3>📊 Портфель и P&amp;L</h3><p>Оценка инвентаря CS2+Dota+TF2, вложенная сумма, ROI, история стоимости, топ предметов, экспорт CSV.</p></div>
+        <div class="pro-card"><h3>🔎 Автосканер trade-up</h3><p>Автопоиск выгодных контрактов по реальным лотам Skinport: стоимость входов, EV после комиссии, ROI и покрытие цен.</p></div>
+        <div class="pro-card"><h3>🔔 Безлимитные алерты</h3><p>Telegram-алерты без ограничений (PRO — 10, без ключа — 1). Следи за ценой любого предмета.</p></div>
+        <div class="pro-card"><h3>📈 История цен</h3><p>Ежедневные снапшоты цен каталога (Steam + Skinport) — видно, как менялась цена.</p></div>
+        <div class="pro-card"><h3>🧪 Полный trade-up калькулятор</h3><p>Нормированный float, фазы Doppler, StatTrak-контракты, поиск по коллекциям.</p></div>
+        <div class="pro-card"><h3>🛡️ PRO-сканеры</h3><p>CS2, TF2 и Dota 2: живые цены, арбитраж и связки, арканы и профиль.</p></div>
+    </div>
+
+    <section class="calculator-section">
+        <h2 class="calc-title">Сравнение тарифов</h2>
+        <div style="overflow-x:auto;">
+        <table class="pro-table">
+            <thead><tr><th>Возможность</th><th>Free</th><th>PRO</th><th>PRO+</th></tr></thead>
+            <tbody>
+                <tr><td>Калькуляторы и конфиги</td><td class="pro-yes">✓</td><td class="pro-yes">✓</td><td class="pro-yes">✓</td></tr>
+                <tr><td>PRO-сканеры CS2 / TF2 / Dota</td><td class="pro-no">ограниченно</td><td class="pro-yes">✓</td><td class="pro-yes">✓</td></tr>
+                <tr><td>Trade-up калькулятор</td><td>базовый</td><td class="pro-yes">полный</td><td class="pro-yes">полный</td></tr>
+                <tr><td>Оценка инвентаря</td><td class="pro-yes">✓</td><td class="pro-yes">✓</td><td class="pro-yes">✓</td></tr>
+                <tr><td>Портфель, P&amp;L, CSV</td><td class="pro-no">—</td><td class="pro-no">—</td><td class="pro-yes">✓</td></tr>
+                <tr><td>Автосканер trade-up</td><td class="pro-no">—</td><td class="pro-no">—</td><td class="pro-yes">✓</td></tr>
+                <tr><td>История цен</td><td class="pro-no">—</td><td class="pro-no">—</td><td class="pro-yes">✓</td></tr>
+                <tr><td>Telegram-алерты</td><td>1</td><td>10</td><td class="pro-yes">безлимит</td></tr>
+            </tbody>
+        </table>
+        </div>
+        <p style="font-size:12px;color:var(--text-muted);margin-top:10px;">Цены и условия — у администратора в Telegram.</p>
+    </section>
+
+    <section class="calculator-section">
+        <h2 class="calc-title">Как получить PRO+</h2>
+        <ol style="padding-left:22px;line-height:1.9;">
+            <li>Открой бота <a href="https://t.me/valvehub_bot" target="_blank" rel="noopener" style="color:var(--accent,#f59e0b);">@valvehub_bot</a>.</li>
+            <li>Нажми <b>«💎 Купить PRO+»</b> (или отправь <code>/buy PRO+</code>).</li>
+            <li>Оплати и дождись подтверждения администратора — ключ придёт в бот.</li>
+            <li>Привяжи ключ: <code>/link VH-XXXXXXXX</code> (так работают алерты и лимиты).</li>
+            <li>На сайте введи этот ключ на странице «Портфель» или «Trade-up скан».</li>
+        </ol>
+        <a class="pro-cta" href="https://t.me/valvehub_bot" target="_blank" rel="noopener">Открыть @valvehub_bot</a>
+    </section>
+</main>
+<footer><p>&copy; 2026 VALVE HUB — инструменты для трейдеров CS2, Dota 2 и TF2</p></footer>
+<script src="nav.js"></script>
+</body>
+</html>

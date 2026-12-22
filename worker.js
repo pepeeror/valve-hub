@@ -256,9 +256,9 @@ function tgEsc(s) {
 
 const TG_MAIN_KB = {
   inline_keyboard: [
-    [{ text: "🔑 Купить PRO", callback_data: "buy" }],
+    [{ text: "🔑 Купить PRO", callback_data: "buy" }, { text: "💎 Купить PRO+", callback_data: "buypro" }],
     [{ text: "📋 Мои ключи", callback_data: "mykeys" }, { text: "🔔 Алерты", callback_data: "alerts" }],
-    [{ text: "❓ Помощь", callback_data: "help" }]
+    [{ text: "💎 PRO+", callback_data: "proinfo" }, { text: "❓ Помощь", callback_data: "help" }]
   ]
 };
 
@@ -270,7 +270,19 @@ const TG_HELP =
   "   напр.: <code>/watch AWP | Atheris (Field-Tested) 5</code>\n" +
   "📋 /watchlist — мои алерты\n" +
   "❌ /unwatch &lt;название&gt; — убрать алерт\n\n" +
+  "🔗 /link &lt;ключ&gt; — привязать PRO/PRO+ ключ\n" +
+  "📊 /plan — мой план и лимит алертов\n\n" +
+  "Лимиты алертов: без ключа — 1, PRO — 10, PRO+ — безлимит.\n" +
   "Алерт сработает, когда цена Steam станет ≤ указанной.";
+
+const TG_PRO_TEXT =
+  "💎 <b>PRO+</b> — для серьёзных трейдеров:\n\n" +
+  "• 📊 Портфель и P&amp;L (CS2 + Dota 2 + TF2)\n" +
+  "• 🔎 Автосканер выгодных trade-up контрактов\n" +
+  "• 📈 История цен\n" +
+  "• 🔔 Безлимитные Telegram-алерты (PRO — 10, бесплатно — 1)\n\n" +
+  "Оформить: кнопка «Купить PRO+» или <code>/buy PRO+</code> (оплата через администратора).\n" +
+  "Привязать уже есть ключ: <code>/link VH-XXXXXXXX</code>";
 
 async function tgApi(env, method, params) {
   if (!env.TG_BOT_TOKEN) return null;
@@ -292,16 +304,17 @@ function tgIsAdmin(env, chatId) {
   return !!(env.TG_ADMIN_CHAT_ID && String(chatId) === String(env.TG_ADMIN_CHAT_ID));
 }
 
-async function tgNewOrder(env, chatId, from) {
+async function tgNewOrder(env, chatId, from, plan) {
+  const planName = /pro\s*\+/i.test(String(plan || "")) ? "PRO+" : "PRO";
   const id = "O" + Math.random().toString(36).slice(2, 8).toUpperCase();
-  const rec = { id, chatId, username: (from && from.username) || "", first: (from && from.first_name) || "", plan: "PRO", status: "new", ts: Date.now() };
+  const rec = { id, chatId, username: (from && from.username) || "", first: (from && from.first_name) || "", plan: planName, status: "new", ts: Date.now() };
   await env.VALVEHUB_DB.put("tg_order:" + id, JSON.stringify(rec));
   await tgSend(env, chatId,
-    "🧾 Заявка <b>" + id + "</b> создана.\nТариф: PRO.\n\n" +
+    "🧾 Заявка <b>" + id + "</b> создана.\nТариф: " + planName + ".\n\n" +
     "Оплата подтверждается администратором. После подтверждения ключ придёт сюда.", TG_MAIN_KB);
   if (env.TG_ADMIN_CHAT_ID) {
     await tgSend(env, env.TG_ADMIN_CHAT_ID,
-      "🆕 Заявка <b>" + id + "</b> на PRO\nот @" + tgEsc(rec.username || "—") + " (chat " + chatId + ")\n\n" +
+      "🆕 Заявка <b>" + id + "</b> на " + planName + "\nот @" + tgEsc(rec.username || "—") + " (chat " + chatId + ")\n\n" +
       "Выдать ключ: /approve " + id + "\nОтклонить: /reject " + id,
       { inline_keyboard: [[
         { text: "✅ Выдать ключ", callback_data: "adm_approve:" + id },
@@ -335,14 +348,14 @@ async function tgShowMyKeys(env, chatId) {
 }
 
 async function tgShowAlerts(env, chatId) {
-  const list = await env.VALVEHUB_DB.list({ prefix: "watch:" + chatId + ":", limit: 100 });
-  if (!list.keys.length) return tgSend(env, chatId, "Алертов нет.\nДобавь: /watch AWP | Atheris (Field-Tested) 5");
+  const lp = await tgLinkedPlan(env, chatId);
+  const chat = await tgChat(env, chatId);
+  const planLine = "\nПлан: <b>" + lp.plan + "</b> · лимит алертов: " + planLimitText(lp.plan) + (lp.key && !lp.valid ? " (ключ недействителен)" : "") + "\n";
+  if (!chat.watches.length) return tgSend(env, chatId, "Алертов нет.\nДобавь: /watch AWP | Atheris (Field-Tested) 5" + planLine);
   const pm = await loadPricesMeta(env);
   const prices = (pm && pm.prices) || {};
-  let out = "🔔 <b>Мои алерты (цена Steam ≤ цели)</b>\n\n";
-  for (const k of list.keys) {
-    const w = await env.VALVEHUB_DB.get(k.name, { type: "json" });
-    if (!w) continue;
+  let out = "🔔 <b>Мои алерты (цена Steam ≤ цели)</b>\n" + planLine + "Занято: " + chat.watches.length + "\n\n";
+  for (const w of chat.watches) {
     const cur = Number(prices[w.name]);
     out += "• " + tgEsc(w.name) + " — цель ≤ $" + w.target + (cur > 0 ? " (сейчас $" + cur.toFixed(2) + ")" : "") + "\n";
   }
@@ -356,8 +369,19 @@ async function tgWatch(env, chatId, rest) {
   const name = rest.slice(0, i).trim();
   const target = parseFloat(rest.slice(i + 1).replace(",", "."));
   if (!name || !(target > 0)) return tgSend(env, chatId, "Не понял цену. Пример: <code>/watch AWP | Atheris (Field-Tested) 5</code>");
-  const key = "watch:" + chatId + ":" + name.toLowerCase();
-  await env.VALVEHUB_DB.put(key, JSON.stringify({ chatId, name, target, created: Date.now(), lastAlert: 0 }));
+  const nmKey = name.toLowerCase();
+  const chat = await tgChat(env, chatId);
+  const idx = chat.watches.findIndex(function (w) { return String(w.name).toLowerCase() === nmKey; });
+  if (idx === -1) {
+    const lp = await tgLinkedPlan(env, chatId);
+    if (chat.watches.length >= lp.limit) {
+      return tgSend(env, chatId, "⚠️ Достигнут лимит алертов для плана <b>" + lp.plan + "</b>: " + planLimitText(lp.plan) + ".\nПривяжи ключ PRO/PRO+: <code>/link ВАШ-КЛЮЧ</code> или удали лишний алерт /unwatch.");
+    }
+    chat.watches.push({ name: name, target: target, created: Date.now(), lastAlert: 0, lastPrice: 0 });
+  } else {
+    chat.watches[idx].target = target;
+  }
+  await tgSaveChat(env, chatId, chat);
   const pm = await loadPricesMeta(env);
   const cur = pm && pm.prices ? Number(pm.prices[name]) : NaN;
   let msg = "✅ Алерт добавлен:\n<b>" + tgEsc(name) + "</b> — цель ≤ $" + target;
@@ -369,11 +393,42 @@ async function tgWatch(env, chatId, rest) {
 async function tgUnwatch(env, chatId, rest) {
   const name = rest.trim();
   if (!name) return tgSend(env, chatId, "Формат: <code>/unwatch AWP | Atheris (Field-Tested)</code>");
-  const key = "watch:" + chatId + ":" + name.toLowerCase();
-  const cur = await env.VALVEHUB_DB.get(key);
-  if (!cur) return tgSend(env, chatId, "Такого алерта нет. Список: /watchlist");
-  await env.VALVEHUB_DB.delete(key);
+  const chat = await tgChat(env, chatId);
+  const nmKey = name.toLowerCase();
+  const before = chat.watches.length;
+  chat.watches = chat.watches.filter(function (w) { return String(w.name).toLowerCase() !== nmKey; });
+  if (chat.watches.length === before) return tgSend(env, chatId, "Такого алерта нет. Список: /watchlist");
+  await tgSaveChat(env, chatId, chat);
   return tgSend(env, chatId, "❌ Алерт убран: " + tgEsc(name));
+}
+
+async function tgLink(env, chatId, rest) {
+  const code = String(rest || "").trim().toUpperCase();
+  if (!code) return tgSend(env, chatId, "Формат: <code>/link VH-XXXXXXXX</code>\nЭто тот же ключ, что для входа в PRO на сайте.");
+  const info = await keyState(env, code);
+  if (!info.valid) return tgSend(env, chatId, "❌ " + tgEsc(info.error || "Ключ не подошёл"));
+  const chat = await tgChat(env, chatId);
+  chat.link = { key: code, linkedAt: Date.now() };
+  await tgSaveChat(env, chatId, chat);
+  const exp = info.expires ? "до " + new Date(info.expires).toLocaleDateString("ru-RU") : "бессрочно";
+  return tgSend(env, chatId, "✅ Ключ привязан.\nПлан: <b>" + info.plan + "</b>\nСрок: " + exp + "\nЛимит алертов: " + planLimitText(info.plan));
+}
+
+async function tgUnlink(env, chatId) {
+  const chat = await tgChat(env, chatId);
+  chat.link = null;
+  await tgSaveChat(env, chatId, chat);
+  return tgSend(env, chatId, "🔓 Ключ отвязан. План: FREE · лимит алертов: " + planLimitText("FREE"));
+}
+
+async function tgPlanInfo(env, chatId) {
+  const lp = await tgLinkedPlan(env, chatId);
+  const chat = await tgChat(env, chatId);
+  let s = "📊 <b>Ваш план</b>\n\nПлан: <b>" + lp.plan + "</b>\nЛимит алертов: " + planLimitText(lp.plan) + "\nИспользовано алертов: " + chat.watches.length;
+  if (lp.key && lp.valid) s += "\nКлюч: <code>" + tgEsc(lp.key.slice(0, 4) + "…" + lp.key.slice(-3)) + "</code>" + (lp.expires ? "\nДо: " + new Date(lp.expires).toLocaleDateString("ru-RU") : "");
+  if (lp.key && !lp.valid) s += "\n⚠️ Привязанный ключ недействителен" + (lp.reason ? ": " + tgEsc(lp.reason) : "");
+  s += "\n\nПривязать ключ: /link &lt;ключ&gt;\nОтвязать: /unlink";
+  return tgSend(env, chatId, s);
 }
 
 // ================= АДМИН-ПАНЕЛЬ В БОТЕ =================
@@ -477,13 +532,18 @@ async function tgAdminCallback(env, chatId, data) {
       const r = await env.VALVEHUB_DB.get(k.name, { type: "json" });
       if (r && r.status === "new") pending++;
     }
-    const wl = await env.VALVEHUB_DB.list({ prefix: "watch:", limit: 1000 });
+    const wl = await env.VALVEHUB_DB.list({ prefix: "tg_chat:", limit: 1000 });
+    let alertCount = 0;
+    for (const k of wl.keys) {
+      const cr = await env.VALVEHUB_DB.get(k.name, { type: "json" });
+      if (cr && Array.isArray(cr.watches)) alertCount += cr.watches.length;
+    }
     let views = "0";
     try { views = (await env.VALVEHUB_DB.get("stats:day:" + dayKey(new Date()))) || "0"; } catch (e) {}
     return tgSend(env, chatId,
       "📊 <b>Статистика</b>\n\n" +
       "🔑 Ключей всего: " + kl.keys.length + "\n✅ Активных: " + active + (expired ? " · истекло: " + expired : "") + "\n" +
-      "📦 Новых заявок: " + pending + "\n🔔 Алертов: " + wl.keys.length + "\n👁 Визитов сегодня: " + views, back);
+      "📦 Новых заявок: " + pending + "\n🔔 Алертов: " + alertCount + "\n👁 Визитов сегодня: " + views, back);
   }
   return tgAdminMenu(env, chatId);
 }
@@ -500,6 +560,8 @@ async function tgHandleUpdate(env, update) {
       return tgAdminCallback(env, chatId, cq.data);
     }
     if (cq.data === "buy") return tgNewOrder(env, chatId, cq.from || {});
+    if (cq.data === "buypro") return tgNewOrder(env, chatId, cq.from || {}, "PRO+");
+    if (cq.data === "proinfo") return tgSend(env, chatId, TG_PRO_TEXT, TG_MAIN_KB);
     if (cq.data === "mykeys") return tgShowMyKeys(env, chatId);
     if (cq.data === "alerts") return tgShowAlerts(env, chatId);
     return tgSend(env, chatId, TG_HELP, TG_MAIN_KB);
@@ -522,7 +584,11 @@ async function tgHandleUpdate(env, update) {
     return tgAdminMenu(env, chatId);
   }
   if (cmd === "/id" || cmd === "/chatid") return tgSend(env, chatId, "Ваш Telegram ID: <code>" + chatId + "</code>");
-  if (cmd === "/buy" || cmd === "/order") return tgNewOrder(env, chatId, m.from || {});
+  if (cmd === "/link" || cmd === "/key") return tgLink(env, chatId, rest);
+  if (cmd === "/unlink") return tgUnlink(env, chatId);
+  if (cmd === "/plan") return tgPlanInfo(env, chatId);
+  if (cmd === "/buy" || cmd === "/order") return tgNewOrder(env, chatId, m.from || {}, /pro\s*\+/i.test(rest) ? "PRO+" : "PRO");
+  if (cmd === "/pro") return tgSend(env, chatId, TG_PRO_TEXT, TG_MAIN_KB);
   if (cmd === "/mykeys") return tgShowMyKeys(env, chatId);
   if (cmd === "/watchlist") return tgShowAlerts(env, chatId);
   if (cmd === "/watch") return tgWatch(env, chatId, rest);
@@ -551,24 +617,27 @@ async function tgHandleUpdate(env, update) {
 // Cron (каждые 15 минут): проверяет watchlist и шлёт алерты в Telegram.
 async function runWatchAlerts(env) {
   if (!env.TG_BOT_TOKEN || !env.VALVEHUB_DB) return;
-  const list = await env.VALVEHUB_DB.list({ prefix: "watch:", limit: 1000 });
+  const list = await env.VALVEHUB_DB.list({ prefix: "tg_chat:", limit: 1000 });
   if (!list.keys.length) return;
   const pm = await loadPricesMeta(env);
   const prices = (pm && pm.prices) || {};
   for (const k of list.keys) {
-    const w = await env.VALVEHUB_DB.get(k.name, { type: "json" });
-    if (!w || !w.chatId || !(w.target > 0)) continue;
-    const p = Number(prices[w.name]);
-    if (!(p > 0)) continue;
-    const recent = w.lastAlert && (Date.now() - w.lastAlert < 6 * 3600 * 1000);
-    if (p <= w.target && !recent) {
-      const sent = await tgSend(env, w.chatId,
-        "🔔 <b>" + tgEsc(w.name) + "</b>\nЦена Steam: <b>$" + p.toFixed(2) + "</b> — цель ≤ $" + w.target + "\n\n/watchlist — все алерты");
-      if (sent && sent.ok) { w.lastAlert = Date.now(); w.lastPrice = p; await env.VALVEHUB_DB.put(k.name, JSON.stringify(w)); }
-    } else if (w.lastPrice !== p) {
-      w.lastPrice = p;
-      await env.VALVEHUB_DB.put(k.name, JSON.stringify(w));
+    const chatId = k.name.slice("tg_chat:".length);
+    const rec = await env.VALVEHUB_DB.get(k.name, { type: "json" });
+    if (!rec || !Array.isArray(rec.watches) || !rec.watches.length) continue;
+    let changed = false;
+    for (const w of rec.watches) {
+      if (!w || !(w.target > 0)) continue;
+      const p = Number(prices[w.name]);
+      if (!(p > 0)) continue;
+      const recent = w.lastAlert && (Date.now() - w.lastAlert < 6 * 3600 * 1000);
+      if (p <= w.target && !recent) {
+        const sent = await tgSend(env, chatId,
+          "🔔 <b>" + tgEsc(w.name) + "</b>\nЦена Steam: <b>$" + p.toFixed(2) + "</b> — цель ≤ $" + w.target + "\n\n/watchlist — все алерты");
+        if (sent && sent.ok) { w.lastAlert = Date.now(); w.lastPrice = p; changed = true; }
+      } else if (w.lastPrice !== p) { w.lastPrice = p; changed = true; }
     }
+    if (changed) await env.VALVEHUB_DB.put(k.name, JSON.stringify(rec));
   }
 }
 
@@ -593,6 +662,60 @@ async function runPriceHistorySnapshot(env) {
     }
     await env.VALVEHUB_DB.put("ph:last", day);
   } catch (e) {}
+}
+
+// ===== Планы / ключи: единая проверка =====
+// FREE — без ключа, PRO, PRO+.
+const PLAN_ALERT_LIMITS = { FREE: 1, PRO: 10, "PRO+": 100000 };
+
+function normPlanName(p) {
+  return /pro\s*\+/i.test(String(p || "")) ? "PRO+" : "PRO";
+}
+
+// Проверка ключа без списания активации.
+async function keyState(env, rawKey) {
+  const code = String(rawKey || "").trim().toUpperCase();
+  if (!code) return { valid: false, error: "Введите ключ" };
+  if (!env.VALVEHUB_DB) return { valid: false, error: "Хранилище недоступно" };
+  const record = await env.VALVEHUB_DB.get("pro_key:" + code, { type: "json" });
+  if (!record || !record.active) return { valid: false, error: "Неверный или уже использованный PRO-ключ" };
+  if (record.expires && record.expires <= Date.now()) return { valid: false, error: "Срок действия PRO-ключа истёк" };
+  if (record.maxUses && (record.uses || 0) >= record.maxUses) return { valid: false, error: "Лимит активаций ключа исчерпан" };
+  return { valid: true, code, plan: normPlanName(record.plan), expires: record.expires || null, record };
+}
+
+async function requireProPlus(env, rawKey) {
+  const info = await keyState(env, rawKey);
+  if (!info.valid) return { ok: false, response: jsonResponse({ ok: false, error: info.error || "Нужен PRO+ ключ" }, 401) };
+  if (info.plan !== "PRO+") return { ok: false, response: jsonResponse({ ok: false, error: "Эта функция доступна только на тарифе PRO+" }, 403) };
+  return { ok: true, info };
+}
+
+async function tgLinkedPlan(env, chatId) {
+  const chat = await tgChat(env, chatId);
+  const link = chat.link;
+  if (!link || !link.key) return { plan: "FREE", limit: PLAN_ALERT_LIMITS.FREE, key: null, valid: false };
+  const info = await keyState(env, link.key);
+  if (!info.valid) return { plan: "FREE", limit: PLAN_ALERT_LIMITS.FREE, key: link.key, valid: false, reason: info.error };
+  return { plan: info.plan, limit: PLAN_ALERT_LIMITS[info.plan] || 1, key: link.key, valid: true, expires: info.expires };
+}
+
+function planLimitText(plan) {
+  const lim = PLAN_ALERT_LIMITS[plan] || PLAN_ALERT_LIMITS.FREE;
+  return lim >= 100000 ? "безлимит" : String(lim);
+}
+
+// Одна KV-запись на Telegram-чат: { link:{key,linkedAt}|null, watches:[...] }.
+async function tgChat(env, chatId) {
+  let rec = await env.VALVEHUB_DB.get("tg_chat:" + chatId, { type: "json" });
+  if (!rec || typeof rec !== "object") rec = { watches: [], link: null };
+  if (!Array.isArray(rec.watches)) rec.watches = [];
+  if (!rec.link) rec.link = null;
+  return rec;
+}
+async function tgSaveChat(env, chatId, rec) {
+  rec.updatedAt = Date.now();
+  await env.VALVEHUB_DB.put("tg_chat:" + chatId, JSON.stringify(rec));
 }
 
 export default {
@@ -960,25 +1083,25 @@ export default {
     if (path === "/api/verify-key" && request.method === "POST") {
       try {
         const body = await request.json();
-        const code = (body.key || "").trim().toUpperCase();
-        if (!code) return jsonResponse({ ok: false, error: "Введите ключ" }, 400);
-        if (env.VALVEHUB_DB) {
-          const record = await env.VALVEHUB_DB.get(`pro_key:${code}`, { type: "json" });
-          if (record && record.active) {
-            if (record.expires && record.expires <= Date.now()) {
-              return jsonResponse({ ok: false, error: "Срок действия PRO-ключа истёк" }, 403);
-            }
-            if (record.maxUses && (record.uses || 0) >= record.maxUses) {
-              return jsonResponse({ ok: false, error: "Лимит активаций ключа исчерпан" }, 403);
-            }
-            if (record.maxUses) {
-              record.uses = (record.uses || 0) + 1;
-              await env.VALVEHUB_DB.put(`pro_key:${code}`, JSON.stringify(record));
-            }
-            return jsonResponse({ ok: true, valid: true, plan: record.plan || "PRO", expires: record.expires || null });
-          }
+        const info = await keyState(env, body.key);
+        if (!info.valid) return jsonResponse({ ok: false, error: info.error }, String(info.error).indexOf("Введите") === 0 ? 400 : 403);
+        if (info.record.maxUses) {
+          info.record.uses = (info.record.uses || 0) + 1;
+          await env.VALVEHUB_DB.put("pro_key:" + info.code, JSON.stringify(info.record));
         }
-        return jsonResponse({ ok: false, error: "Неверный или уже использованный PRO-ключ" }, 403);
+        return jsonResponse({ ok: true, valid: true, plan: info.plan, expires: info.expires });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Ошибка проверки ключа" }, 400);
+      }
+    }
+
+    // Проверка ключа без расхода активации (для страниц/гейтинга).
+    if (path === "/api/key-info" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const info = await keyState(env, body.key);
+        if (!info.valid) return jsonResponse({ ok: false, valid: false, error: info.error });
+        return jsonResponse({ ok: true, valid: true, plan: info.plan, expires: info.expires });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Ошибка проверки ключа" }, 400);
       }
@@ -1028,6 +1151,18 @@ export default {
           if (!key) return jsonResponse({ ok: false, error: "Нет ключа" }, 400);
           await env.VALVEHUB_DB.delete(`pro_key:${key}`);
           return jsonResponse({ ok: true });
+        }
+        if (body.action === "save_tradeup_scan" && env.VALVEHUB_DB) {
+          if (!body.data || !Array.isArray(body.data.contracts)) return jsonResponse({ ok: false, error: "Нет данных скана" }, 400);
+          await env.VALVEHUB_DB.put("tradeup_scan", JSON.stringify(body.data));
+          return jsonResponse({ ok: true, count: body.data.contracts.length, generated: body.data.generated || null });
+        }
+        if (body.action === "get_chat_state" && env.VALVEHUB_DB) {
+          const chatId = String(body.chatId || "").trim();
+          if (!chatId) return jsonResponse({ ok: false, error: "Нет chatId" }, 400);
+          const rec = await tgChat(env, chatId);
+          const lp = await tgLinkedPlan(env, chatId);
+          return jsonResponse({ ok: true, chat: rec, plan: lp.plan, limit: lp.limit });
         }
         if (body.action === "snapshot_history" && env.VALVEHUB_DB) {
           await runPriceHistorySnapshot(env);
@@ -1104,6 +1239,8 @@ export default {
     if (path === "/api/portfolio") {
       if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
       if (request.method === "GET") {
+        const auth = await requireProPlus(env, url.searchParams.get("key"));
+        if (!auth.ok) return auth.response;
         const steamid = (url.searchParams.get("steamid") || "").trim();
         if (!/^\d{17}$/.test(steamid)) return jsonResponse({ ok: false, error: "Неверный SteamID64" }, 400);
         const rec = await env.VALVEHUB_DB.get("portfolio:" + steamid, { type: "json" });
@@ -1112,6 +1249,8 @@ export default {
       if (request.method === "POST") {
         try {
           const body = await request.json();
+          const auth = await requireProPlus(env, body.key);
+          if (!auth.ok) return auth.response;
           const steamid = String(body.steamid || "").trim();
           if (!/^\d{17}$/.test(steamid)) return jsonResponse({ ok: false, error: "Неверный SteamID64" }, 400);
           let rec = await env.VALVEHUB_DB.get("portfolio:" + steamid, { type: "json" });
@@ -1158,6 +1297,8 @@ export default {
     // История цен каталога (дневные снапшоты).
     if (path === "/api/price-history" && request.method === "GET") {
       if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+      const auth = await requireProPlus(env, url.searchParams.get("key"));
+      if (!auth.ok) return auth.response;
       const name = (url.searchParams.get("name") || "").trim();
       const days = Math.min(90, Math.max(1, parseInt(url.searchParams.get("days"), 10) || 30));
       if (!name) return jsonResponse({ ok: false, error: "Нет названия предмета" }, 400);
@@ -1173,6 +1314,19 @@ export default {
         return jsonResponse({ ok: true, name, days: points.length, points });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Ошибка истории цен" }, 500);
+      }
+    }
+
+    // Автосканер trade-up: данные лежат в KV, доступ — только PRO+.
+    if (path === "/api/tradeup-scan" && request.method === "GET") {
+      const auth = await requireProPlus(env, url.searchParams.get("key"));
+      if (!auth.ok) return auth.response;
+      try {
+        const rec = await env.VALVEHUB_DB.get("tradeup_scan", { type: "json" });
+        if (!rec) return jsonResponse({ ok: false, error: "Скан ещё не готов" }, 404);
+        return jsonResponse({ ok: true, scan: rec });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Ошибка чтения скана" }, 500);
       }
     }
 
