@@ -411,9 +411,8 @@
         // PRO-СИСТЕМА
         // ==========================================
         function isProActive() {
-            if (localStorage.getItem('vh_pro_active') === '1') return true;
-            if (window.VH && window.VH.isPro && window.VH.isPro()) return true;
-            return localStorage.getItem('valvehub_pro_unlocked') === 'true';
+            if (window.VH && window.VH.isPro) return window.VH.isPro();
+            return localStorage.getItem('vh_pro_active') === '1';
         }
 
         function checkProStatus() {

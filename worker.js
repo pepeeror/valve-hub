@@ -812,7 +812,19 @@ export default {
         if (!code) return jsonResponse({ ok: false, error: "Введите ключ" }, 400);
         if (env.VALVEHUB_DB) {
           const record = await env.VALVEHUB_DB.get(`pro_key:${code}`, { type: "json" });
-          if (record && record.active) return jsonResponse({ ok: true, valid: true, plan: record.plan || "PRO", expires: record.expires || null });
+          if (record && record.active) {
+            if (record.expires && record.expires <= Date.now()) {
+              return jsonResponse({ ok: false, error: "Срок действия PRO-ключа истёк" }, 403);
+            }
+            if (record.maxUses && (record.uses || 0) >= record.maxUses) {
+              return jsonResponse({ ok: false, error: "Лимит активаций ключа исчерпан" }, 403);
+            }
+            if (record.maxUses) {
+              record.uses = (record.uses || 0) + 1;
+              await env.VALVEHUB_DB.put(`pro_key:${code}`, JSON.stringify(record));
+            }
+            return jsonResponse({ ok: true, valid: true, plan: record.plan || "PRO", expires: record.expires || null });
+          }
         }
         return jsonResponse({ ok: false, error: "Неверный или уже использованный PRO-ключ" }, 403);
       } catch (e) {
@@ -829,8 +841,13 @@ export default {
         }
         if (body.action === "create_key" && env.VALVEHUB_DB) {
           const newKey = "VH-" + Math.random().toString(36).substring(2, 10).toUpperCase();
-          await env.VALVEHUB_DB.put(`pro_key:${newKey}`, JSON.stringify({ active: true, plan: body.plan || "PRO", created: Date.now() }));
-          return jsonResponse({ ok: true, key: newKey });
+          const days = Math.max(0, parseInt(body.days, 10) || 0);
+          const maxUses = Math.max(0, parseInt(body.maxUses, 10) || 0);
+          const expires = days > 0 ? Date.now() + days * 86400000 : null;
+          await env.VALVEHUB_DB.put(`pro_key:${newKey}`, JSON.stringify({
+            active: true, plan: body.plan || "PRO", created: Date.now(), expires, maxUses, uses: 0
+          }));
+          return jsonResponse({ ok: true, key: newKey, expires, maxUses });
         }
         if (body.action === "save_arcanas" && Array.isArray(body.items) && env.VALVEHUB_DB) {
           await env.VALVEHUB_DB.put("dota_arcanas", JSON.stringify(body.items));
@@ -843,9 +860,12 @@ export default {
             const rec = await env.VALVEHUB_DB.get(k.name, { type: "json" });
             keys.push({
               key: k.name.replace("pro_key:", ""),
-              active: !!(rec && rec.active),
+              active: !!(rec && rec.active) && !(rec.expires && rec.expires <= Date.now()),
               plan: (rec && rec.plan) || "PRO",
-              created: (rec && rec.created) || null
+              created: (rec && rec.created) || null,
+              expires: (rec && rec.expires) || null,
+              maxUses: (rec && rec.maxUses) || 0,
+              uses: (rec && rec.uses) || 0
             });
           }
           keys.sort((a, b) => (b.created || 0) - (a.created || 0));

@@ -32,7 +32,16 @@ window.VH = {
 
   // Проверка статуса PRO-доступа
   isPro() {
-    return localStorage.getItem("vh_pro_active") === "1";
+    if (localStorage.getItem("vh_pro_active") !== "1") return false;
+    const exp = Number(localStorage.getItem("vh_pro_expires") || 0);
+    if (exp && Date.now() > exp) {
+      localStorage.removeItem("vh_pro_active");
+      localStorage.removeItem("vh_pro_key");
+      localStorage.removeItem("vh_pro_expires");
+      localStorage.removeItem("valvehub_pro_unlocked");
+      return false;
+    }
+    return true;
   },
 
   // Серверная активация одноразового PRO-ключа
@@ -49,6 +58,7 @@ window.VH = {
       if (data && (data.ok || data.valid)) {
         localStorage.setItem("vh_pro_active", "1");
         localStorage.setItem("vh_pro_key", key);
+        localStorage.setItem("vh_pro_expires", data.expires ? String(data.expires) : "");
       }
       return data;
     } catch (e) {

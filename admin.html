@@ -53,6 +53,8 @@
                         <option value="PRO">PRO</option>
                         <option value="PRO+">PRO+</option>
                     </select>
+                    <input type="number" id="key-days" min="0" step="1" placeholder="дней (0 = ∞)" title="Срок действия ключа в днях; 0 или пусто — бессрочный" style="width:120px;padding:8px;">
+                    <input type="number" id="key-uses" min="0" step="1" placeholder="лимит активаций" title="Сколько раз можно активировать ключ; 0 или пусто — без лимита" style="width:150px;padding:8px;">
                     <button type="button" id="btn-create-key" class="btn" style="width: auto; padding: 8px 14px;">Создать ключ</button>
                     <button type="button" id="btn-refresh-keys" class="btn" style="width: auto; padding: 8px 14px;">Обновить список</button>
                 </div>
@@ -73,6 +75,8 @@
                             <th>Ключ</th>
                             <th>План</th>
                             <th>Статус</th>
+                            <th>Срок</th>
+                            <th>Активации</th>
                             <th>Создан</th>
                             <th></th>
                         </tr>
@@ -369,7 +373,7 @@
         function showKeys(list) {
             const tb = document.getElementById("keys-tbody");
             if (!list.length) {
-                tb.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:16px;">Ключей пока нет — создай первый.</td></tr>';
+                tb.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:16px;">Ключей пока нет — создай первый.</td></tr>';
                 return;
             }
             tb.innerHTML = list.map(k => {
@@ -378,6 +382,8 @@
                     '<td style="font-family:monospace;">' + key + '</td>' +
                     '<td>' + esc(k.plan) + '</td>' +
                     '<td>' + (k.active ? '✅ активен' : '—') + '</td>' +
+                    '<td>' + (k.expires ? new Date(k.expires).toLocaleString("ru-RU") + (k.expires <= Date.now() ? ' (истёк)' : '') : 'бессрочный') + '</td>' +
+                    '<td>' + ((k.maxUses || 0) > 0 ? (k.uses || 0) + ' / ' + k.maxUses : '∞') + '</td>' +
                     '<td>' + fmtDate(k.created) + '</td>' +
                     '<td style="text-align:right;"><button type="button" class="btn" data-del-key="' + key + '" style="width:auto;padding:6px 10px;font-size:12px;background:rgba(239,68,68,0.12);color:var(--red);border-color:rgba(239,68,68,0.3);">Удалить</button></td>' +
                     '</tr>';
@@ -446,7 +452,9 @@
 
             document.getElementById("btn-create-key").addEventListener("click", async () => {
                 const plan = document.getElementById("key-plan").value || "PRO";
-                const res = await adminCall({ action: "create_key", plan });
+                const days = document.getElementById("key-days").value;
+                const maxUses = document.getElementById("key-uses").value;
+                const res = await adminCall({ action: "create_key", plan, days, maxUses });
                 if (!res.ok) { alert("❌ " + (res.error || "Ошибка")); return; }
                 document.getElementById("new-key").textContent = res.key;
                 document.getElementById("new-key-box").style.display = "block";
