@@ -116,6 +116,7 @@ const NAV_ITEMS = [
   { href: "dota2-tools.html", label: "Dota 2" },
   { href: "tf2-converter.html", label: "TF2" },
   { href: "inventory-value.html", label: "Инвентарь" },
+  { href: "portfolio.html", label: "Портфель" },
   { href: "watchlist.html", label: "Алерты" }
 ];
 

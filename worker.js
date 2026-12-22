@@ -302,7 +302,11 @@ async function tgNewOrder(env, chatId, from) {
   if (env.TG_ADMIN_CHAT_ID) {
     await tgSend(env, env.TG_ADMIN_CHAT_ID,
       "🆕 Заявка <b>" + id + "</b> на PRO\nот @" + tgEsc(rec.username || "—") + " (chat " + chatId + ")\n\n" +
-      "Выдать ключ: /approve " + id + "\nОтклонить: /reject " + id);
+      "Выдать ключ: /approve " + id + "\nОтклонить: /reject " + id,
+      { inline_keyboard: [[
+        { text: "✅ Выдать ключ", callback_data: "adm_approve:" + id },
+        { text: "❌ Отклонить", callback_data: "adm_reject:" + id }
+      ]] });
   }
 }
 
@@ -372,6 +376,118 @@ async function tgUnwatch(env, chatId, rest) {
   return tgSend(env, chatId, "❌ Алерт убран: " + tgEsc(name));
 }
 
+// ================= АДМИН-ПАНЕЛЬ В БОТЕ =================
+function tgAdminKb() {
+  return {
+    inline_keyboard: [
+      [{ text: "🔑 Выдать PRO", callback_data: "adm_new:PRO" }, { text: "🔑 Выдать PRO+", callback_data: "adm_new:PRO+" }],
+      [{ text: "📦 Заявки", callback_data: "adm_orders" }, { text: "📃 Ключи", callback_data: "adm_keys" }],
+      [{ text: "📊 Статистика", callback_data: "adm_stats" }]
+    ]
+  };
+}
+
+async function tgAdminMenu(env, chatId) {
+  return tgSend(env, chatId, "🛠 <b>Админ-панель VALVE HUB</b>\n\nВыбери действие:", tgAdminKb());
+}
+
+async function tgAdminCallback(env, chatId, data) {
+  const back = { inline_keyboard: [[{ text: "⬅️ В меню", callback_data: "adm_menu" }]] };
+  if (data === "adm_menu") return tgAdminMenu(env, chatId);
+  if (data === "adm_new:PRO" || data === "adm_new:PRO+") {
+    const plan = data.split(":")[1];
+    return tgSend(env, chatId, "🔑 <b>" + plan + "</b> — выбери срок:", {
+      inline_keyboard: [
+        [{ text: "30 дней", callback_data: "adm_do:" + plan + ":30" }, { text: "90 дней", callback_data: "adm_do:" + plan + ":90" }],
+        [{ text: "♾ Навсегда", callback_data: "adm_do:" + plan + ":0" }],
+        [{ text: "⬅️ Назад", callback_data: "adm_menu" }]
+      ]
+    });
+  }
+  if (data.startsWith("adm_do:")) {
+    const parts = data.split(":");
+    const plan = parts[1] === "PRO+" ? "PRO+" : "PRO";
+    const days = parseInt(parts[2], 10) || 0;
+    const key = "VH-" + Math.random().toString(36).substring(2, 10).toUpperCase();
+    const expires = days > 0 ? Date.now() + days * 86400000 : null;
+    await env.VALVEHUB_DB.put("pro_key:" + key, JSON.stringify({
+      active: true, plan, created: Date.now(), expires, maxUses: 0, uses: 0, issuedBy: "telegram_admin"
+    }));
+    return tgSend(env, chatId,
+      "✅ <b>Ключ выдан</b>\nТариф: " + plan + "\nСрок: " + (days > 0 ? days + " дн." : "бессрочный") +
+      "\n\n<code>" + key + "</code>\n\nНажми на ключ, чтобы скопировать.",
+      { inline_keyboard: [[{ text: "🔑 Ещё ключ", callback_data: "adm_new:" + plan }], [{ text: "⬅️ В меню", callback_data: "adm_menu" }]] });
+  }
+  if (data === "adm_orders") {
+    const list = await env.VALVEHUB_DB.list({ prefix: "tg_order:", limit: 100 });
+    let text = "📦 <b>Новые заявки</b>\n\n"; const kb = [];
+    for (const k of list.keys) {
+      const rec = await env.VALVEHUB_DB.get(k.name, { type: "json" });
+      if (!rec || rec.status !== "new") continue;
+      text += rec.id + " — @" + tgEsc(rec.username || "—") + " (chat " + rec.chatId + ")\n";
+      kb.push([{ text: "✅ " + rec.id + " — выдать", callback_data: "adm_approve:" + rec.id }, { text: "❌", callback_data: "adm_reject:" + rec.id }]);
+    }
+    if (!kb.length) return tgSend(env, chatId, "Новых заявок нет.", back);
+    kb.push([{ text: "⬅️ В меню", callback_data: "adm_menu" }]);
+    return tgSend(env, chatId, text, { inline_keyboard: kb });
+  }
+  if (data.startsWith("adm_approve:")) return tgApprove(env, data.slice("adm_approve:".length).toUpperCase(), chatId);
+  if (data.startsWith("adm_reject:")) {
+    const id = data.slice("adm_reject:".length).toUpperCase();
+    const rec = await env.VALVEHUB_DB.get("tg_order:" + id, { type: "json" });
+    if (rec && rec.status === "new") {
+      rec.status = "rejected";
+      await env.VALVEHUB_DB.put("tg_order:" + id, JSON.stringify(rec));
+      await tgSend(env, rec.chatId, "❌ Заявка " + rec.id + " отклонена.");
+      return tgSend(env, chatId, "❌ Заявка " + id + " отклонена.", back);
+    }
+    return tgSend(env, chatId, "Заявка не найдена или уже обработана.", back);
+  }
+  if (data === "adm_keys") {
+    const list = await env.VALVEHUB_DB.list({ prefix: "pro_key:", limit: 1000 });
+    const recs = [];
+    for (const k of list.keys) {
+      const r = await env.VALVEHUB_DB.get(k.name, { type: "json" });
+      if (r) recs.push({ key: k.name.slice("pro_key:".length), ...r });
+    }
+    recs.sort((a, b) => (b.created || 0) - (a.created || 0));
+    if (!recs.length) return tgSend(env, chatId, "Ключей пока нет.", back);
+    let out = "📃 <b>Последние ключи</b>\n\n";
+    for (const r of recs.slice(0, 15)) {
+      const expired = r.expires && r.expires <= Date.now();
+      const st = !r.active ? "off" : expired ? "истёк" : "активен";
+      out += "<code>" + tgEsc(r.key) + "</code> — " + tgEsc(r.plan || "PRO") + " — " + st +
+        (r.expires ? " — до " + new Date(r.expires).toLocaleDateString("ru-RU") : "") + "\n";
+    }
+    return tgSend(env, chatId, out, back);
+  }
+  if (data === "adm_stats") {
+    const now = Date.now();
+    const kl = await env.VALVEHUB_DB.list({ prefix: "pro_key:", limit: 1000 });
+    let active = 0, expired = 0;
+    for (const k of kl.keys) {
+      const r = await env.VALVEHUB_DB.get(k.name, { type: "json" });
+      if (!r) continue;
+      if (r.active && (!r.expires || r.expires > now)) active++;
+      else if (r.expires && r.expires <= now) expired++;
+    }
+    const ol = await env.VALVEHUB_DB.list({ prefix: "tg_order:", limit: 100 });
+    let pending = 0;
+    for (const k of ol.keys) {
+      const r = await env.VALVEHUB_DB.get(k.name, { type: "json" });
+      if (r && r.status === "new") pending++;
+    }
+    const wl = await env.VALVEHUB_DB.list({ prefix: "watch:", limit: 1000 });
+    let views = "0";
+    try { views = (await env.VALVEHUB_DB.get("stats:day:" + dayKey(new Date()))) || "0"; } catch (e) {}
+    return tgSend(env, chatId,
+      "📊 <b>Статистика</b>\n\n" +
+      "🔑 Ключей всего: " + kl.keys.length + "\n✅ Активных: " + active + (expired ? " · истекло: " + expired : "") + "\n" +
+      "📦 Новых заявок: " + pending + "\n🔔 Алертов: " + wl.keys.length + "\n👁 Визитов сегодня: " + views, back);
+  }
+  return tgAdminMenu(env, chatId);
+}
+
 async function tgHandleUpdate(env, update) {
   if (!env.TG_BOT_TOKEN || !env.VALVEHUB_DB) return;
   if (update.callback_query) {
@@ -379,6 +495,10 @@ async function tgHandleUpdate(env, update) {
     const chatId = cq.message && cq.message.chat && cq.message.chat.id;
     if (!chatId) return;
     await tgApi(env, "answerCallbackQuery", { callback_query_id: cq.id });
+    if (String(cq.data || "").startsWith("adm_")) {
+      if (!tgIsAdmin(env, chatId)) return tgSend(env, chatId, "⛔ Только для администратора.");
+      return tgAdminCallback(env, chatId, cq.data);
+    }
     if (cq.data === "buy") return tgNewOrder(env, chatId, cq.from || {});
     if (cq.data === "mykeys") return tgShowMyKeys(env, chatId);
     if (cq.data === "alerts") return tgShowAlerts(env, chatId);
@@ -392,7 +512,16 @@ async function tgHandleUpdate(env, update) {
   const sp = text.indexOf(" ");
   const cmd = (sp === -1 ? text : text.slice(0, sp)).split("@")[0].toLowerCase();
   const rest = sp === -1 ? "" : text.slice(sp + 1).trim();
-  if (cmd === "/start" || cmd === "/help") return tgSend(env, chatId, TG_HELP, TG_MAIN_KB);
+  if (cmd === "/start") {
+    if (tgIsAdmin(env, chatId)) return tgAdminMenu(env, chatId);
+    return tgSend(env, chatId, TG_HELP, TG_MAIN_KB);
+  }
+  if (cmd === "/help") return tgSend(env, chatId, TG_HELP, TG_MAIN_KB);
+  if (cmd === "/admin") {
+    if (!tgIsAdmin(env, chatId)) return tgSend(env, chatId, "⛔ Только для администратора.");
+    return tgAdminMenu(env, chatId);
+  }
+  if (cmd === "/id" || cmd === "/chatid") return tgSend(env, chatId, "Ваш Telegram ID: <code>" + chatId + "</code>");
   if (cmd === "/buy" || cmd === "/order") return tgNewOrder(env, chatId, m.from || {});
   if (cmd === "/mykeys") return tgShowMyKeys(env, chatId);
   if (cmd === "/watchlist") return tgShowAlerts(env, chatId);
@@ -939,6 +1068,61 @@ export default {
         return jsonResponse({ ok: false, status: "expired", error: "Задача не найдена или истекла. Попробуйте ещё раз." });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Ошибка" }, 500);
+      }
+    }
+
+    // 3.55. Портфель (PRO+): сохранённая стоимость инвентаря и P&L.
+    if (path === "/api/portfolio") {
+      if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+      if (request.method === "GET") {
+        const steamid = (url.searchParams.get("steamid") || "").trim();
+        if (!/^\d{17}$/.test(steamid)) return jsonResponse({ ok: false, error: "Неверный SteamID64" }, 400);
+        const rec = await env.VALVEHUB_DB.get("portfolio:" + steamid, { type: "json" });
+        return jsonResponse({ ok: true, portfolio: rec || null });
+      }
+      if (request.method === "POST") {
+        try {
+          const body = await request.json();
+          const steamid = String(body.steamid || "").trim();
+          if (!/^\d{17}$/.test(steamid)) return jsonResponse({ ok: false, error: "Неверный SteamID64" }, 400);
+          let rec = await env.VALVEHUB_DB.get("portfolio:" + steamid, { type: "json" });
+          if (!rec || typeof rec !== "object") rec = { steamid, created: Date.now(), updated: 0, cost: null, history: [] };
+          if (!Array.isArray(rec.history)) rec.history = [];
+          if (body.cost !== undefined) {
+            if (body.cost === null || body.cost === "") rec.cost = null;
+            else {
+              const c = Number(body.cost);
+              if (!(c >= 0)) return jsonResponse({ ok: false, error: "Некорректная сумма" }, 400);
+              rec.cost = +c.toFixed(2);
+            }
+          }
+          if (body.snapshot && typeof body.snapshot === "object") {
+            const s = body.snapshot;
+            const bg = {};
+            const rawBg = (s.byGame && typeof s.byGame === "object") ? s.byGame : {};
+            for (const g of ["730", "570", "440"]) {
+              if (rawBg[g]) bg[g] = { total: +(Number(rawBg[g].total) || 0).toFixed(2), count: Math.max(0, parseInt(rawBg[g].count, 10) || 0) };
+            }
+            const snap = {
+              ts: Date.now(), day: dayKey(new Date()),
+              total: +Math.max(0, Number(s.total) || 0).toFixed(2),
+              count: Math.max(0, parseInt(s.count, 10) || 0),
+              valued: Math.max(0, parseInt(s.valued, 10) || 0),
+              byGame: bg
+            };
+            rec.history = rec.history.filter(h => h && h.day !== snap.day);
+            rec.history.push(snap);
+            rec.history.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+            if (rec.history.length > 400) rec.history = rec.history.slice(-400);
+            rec.last = snap;
+            rec.updated = snap.ts;
+          }
+          if (!rec.updated) rec.updated = Date.now();
+          await env.VALVEHUB_DB.put("portfolio:" + steamid, JSON.stringify(rec));
+          return jsonResponse({ ok: true, portfolio: rec });
+        } catch (e) {
+          return jsonResponse({ ok: false, error: "Ошибка запроса" }, 400);
+        }
       }
     }
 

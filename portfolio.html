@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Портфель и P&L — PRO+ | VALVE HUB</title>
+    <meta name="description" content="Портфель скинов CS2, Dota 2 и TF2: отслеживайте стоимость инвентаря, вложенную сумму, P&L и историю изменений.">
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        .pf-badge { display:inline-block; background: linear-gradient(90deg,#f59e0b,#f97316); color:#111; font-size:11px; font-weight:800; padding:3px 8px; border-radius:20px; vertical-align:middle; margin-left:8px; }
+        .pf-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:14px; }
+        .pf-card { background: var(--bg-card,#151b26); border:1px solid var(--border,#263042); border-radius:14px; padding:14px 16px; }
+        .pf-card .lbl { font-size:11px; color:var(--text-muted,#94a3b8); text-transform:uppercase; letter-spacing:.4px; }
+        .pf-card .val { font-size:24px; font-weight:800; margin-top:4px; }
+        .pf-card .sub { font-size:11px; color:var(--text-muted,#94a3b8); margin-top:2px; }
+        .pf-good { color:#4ade80; } .pf-bad { color:#ef4444; }
+        .pf-table { width:100%; border-collapse:collapse; font-size:13px; }
+        .pf-table th, .pf-table td { padding:6px 8px; border-bottom:1px solid rgba(148,163,184,.12); text-align:left; }
+        .pf-table th { font-size:11px; color:var(--text-muted,#94a3b8); text-transform:uppercase; font-weight:600; }
+        .pf-table td.num, .pf-table th.num { text-align:right; white-space:nowrap; }
+        .pf-games { display:flex; flex-wrap:wrap; gap:10px; margin:8px 0 4px; }
+        .pf-game { background:rgba(148,163,184,.08); border:1px solid var(--border,#263042); border-radius:10px; padding:8px 12px; font-size:13px; }
+        #pf-status { margin-top:10px; font-size:13px; line-height:1.5; }
+        #pf-chart-wrap { position:relative; }
+        #pf-nograph { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--text-muted,#94a3b8); font-size:13px; text-align:center; padding:10px; }
+        .pf-section { margin-bottom:18px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="nav-container">
+            <a href="index.html" class="logo">VALVE<span>HUB</span></a>
+            <ul class="nav-links"></ul>
+        </div>
+    </header>
+
+    <main>
+        <div style="margin-bottom:24px;">
+            <h1 style="font-size:28px;margin-bottom:10px;">💼 Портфель и P&amp;L <span class="pf-badge">PRO+</span></h1>
+            <p style="color:var(--text-muted);">Оцени инвентарь CS2, Dota 2 и TF2, укажи вложенную сумму — увидишь прибыль, ROI и историю стоимости.</p>
+        </div>
+
+        <section class="calculator-section">
+            <div class="form-row" style="margin-bottom:0;">
+                <div class="form-group" style="flex:3;margin:0;">
+                    <label for="pf-steamid">SteamID64 или ссылка на профиль</label>
+                    <input type="text" id="pf-steamid" placeholder="7656119... или https://steamcommunity.com/profiles/7656119...">
+                </div>
+                <div class="form-group" style="flex:1;margin:0;display:flex;align-items:flex-end;">
+                    <button type="button" id="pf-load" class="btn" style="width:100%;">Загрузить / обновить</button>
+                </div>
+            </div>
+            <div id="pf-status">Введи SteamID и нажми «Загрузить» — оценим инвентарь CS2, Dota 2 и TF2 (может занять до пары минут).</div>
+        </section>
+
+        <section id="pf-dash" style="display:none;">
+            <div class="pf-grid" id="pf-cards"></div>
+            <div class="pf-games" id="pf-games"></div>
+
+            <div class="calculator-section">
+                <div class="form-row" style="margin-bottom:0;align-items:flex-end;">
+                    <div class="form-group" style="margin:0;flex:0 0 220px;">
+                        <label for="pf-cost">Вложено за всё, $</label>
+                        <input type="number" id="pf-cost" min="0" step="0.01" placeholder="например 500">
+                    </div>
+                    <div class="form-group" style="margin:0;display:flex;gap:8px;flex-wrap:wrap;">
+                        <button type="button" id="pf-save-cost" class="btn" style="width:auto;padding:10px 16px;">Сохранить вложенную сумму</button>
+                        <button type="button" id="pf-csv" class="btn btn-small" style="width:auto;">Экспорт CSV</button>
+                    </div>
+                </div>
+                <div id="pf-pl" style="margin-top:12px;font-size:15px;"></div>
+            </div>
+
+            <div class="calculator-section">
+                <h2 class="calc-title">📈 История стоимости</h2>
+                <div id="pf-chart-wrap">
+                    <canvas id="pf-chart" style="width:100%;height:220px;display:block;"></canvas>
+                    <div id="pf-nograph">Пока один снапшот — график появится после следующего обновления (в следующие дни).</div>
+                </div>
+                <div id="pf-history" style="margin-top:10px;"></div>
+            </div>
+
+            <div class="calculator-section">
+                <h2 class="calc-title">🏆 Топ предметов</h2>
+                <div id="pf-top"></div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>&copy; 2026 VALVE HUB — инструменты для трейдеров CS2, Dota 2 и TF2</p>
+    </footer>
+
+    <script>
+    (function () {
+        var API = "https://valvehub-api.pepeeror.workers.dev";
+        var GAMES = [
+            { id: "730", name: "CS2", emoji: "🔫" },
+            { id: "570", name: "Dota 2", emoji: "🛡️" },
+            { id: "440", name: "TF2", emoji: "🎩" }
+        ];
+        var state = { steamid: "", items: [], totals: null, portfolio: null, loaded: false };
+        function $(id) { return document.getElementById(id); }
+        function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+        function fmt(n) { return "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+        function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+        function setStatus(t, c) { var s = $("pf-status"); s.textContent = t; if (c) s.style.color = c; }
+
+        function extractSteamId(raw) {
+            var s = String(raw || "").trim();
+            if (/^\d{17}$/.test(s)) return s;
+            var m = s.match(/(?:profiles\/|steamid=)(\d{17})/);
+            if (m) return m[1];
+            return null;
+        }
+
+        async function getInv(steamid, appid) {
+            var r = await fetch(API + "/api/inventory-request", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ steamid: steamid, appid: appid })
+            });
+            var j = await r.json();
+            if (!j.ok) throw new Error(j.error || "Ошибка заявки");
+            for (var i = 0; i < 90; i++) {
+                await sleep(2000);
+                var st = await fetch(API + "/api/inventory-status?id=" + encodeURIComponent(j.jobId)).then(function (x) { return x.json(); });
+                if (st.status === "done") return st.data || {};
+                if (st.status === "expired") throw new Error(st.error || "Задача истекла");
+            }
+            throw new Error("Таймаут ожидания оценки");
+        }
+
+        function gameLabel(id) {
+            for (var i = 0; i < GAMES.length; i++) if (GAMES[i].id === id) return GAMES[i].emoji + " " + GAMES[i].name;
+            return id;
+        }
+
+        async function loadAll(steamid) {
+            state.loaded = false; state.items = [];
+            setStatus("⏳ Оцениваю инвентарь CS2, Dota 2, TF2... это может занять до пары минут", "#fbbf24");
+            var byGame = {}, items = [], total = 0, count = 0, valued = 0, errors = [];
+            for (var gi = 0; gi < GAMES.length; gi++) {
+                var g = GAMES[gi];
+                setStatus("⏳ " + g.emoji + " " + g.name + " — запрашиваю оценку инвентаря...", "#fbbf24");
+                try {
+                    var data = await getInv(steamid, g.id);
+                    var t = Number(data.total) || 0;
+                    byGame[g.id] = { total: +t.toFixed(2), count: Number(data.count) || 0 };
+                    total += t; count += Number(data.count) || 0; valued += Number(data.valued) || 0;
+                    var its = data.items || [];
+                    for (var k = 0; k < its.length; k++) items.push({ name: its[k].name, qty: its[k].qty, price: its[k].price, total: its[k].total, icon: its[k].icon, game: g.id });
+                } catch (e) { errors.push(g.name + ": " + e.message); }
+            }
+            if (errors.length === GAMES.length) { setStatus("❌ Не удалось получить инвентарь. " + errors.join(" | "), "var(--red)"); return; }
+            state.items = items; state.loaded = true;
+            state.totals = { total: +total.toFixed(2), count: count, valued: valued, byGame: byGame };
+            try {
+                var res = await fetch(API + "/api/portfolio", {
+                    method: "POST", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ steamid: steamid, snapshot: state.totals })
+                }).then(function (x) { return x.json(); });
+                if (res.ok) state.portfolio = res.portfolio;
+            } catch (e) {}
+            try { history.replaceState(null, "", location.pathname + "?steamid=" + steamid); } catch (e) {}
+            setStatus("✅ Готово" + (errors.length ? " (не все игры: " + errors.join(" | ") + ")" : "") + ". Снапшот сохранён.", "var(--text-muted)");
+            $("pf-dash").style.display = "block";
+            renderAll();
+        }
+
+        function renderCards() {
+            var t = state.totals || {};
+            var cost = state.portfolio && state.portfolio.cost;
+            var total = t.total || 0;
+            var pl = cost ? total - cost : null;
+            var roi = cost ? (total - cost) / cost * 100 : null;
+            var cards = [
+                { lbl: "Оценка сейчас", val: fmt(total), sub: (t.count || 0) + " позиций · оценено " + (t.valued || 0) },
+                { lbl: "Вложено", val: cost ? fmt(cost) : "—", sub: cost ? "указанная сумма" : "укажи ниже" },
+                { lbl: "P&L", val: pl == null ? "—" : (pl >= 0 ? "+" : "") + fmt(pl), cls: pl == null ? "" : (pl >= 0 ? "pf-good" : "pf-bad"), sub: "текущая оценка − вложено" },
+                { lbl: "ROI", val: roi == null ? "—" : (roi >= 0 ? "+" : "") + roi.toFixed(1) + "%", cls: roi == null ? "" : (roi >= 0 ? "pf-good" : "pf-bad"), sub: "по вложенной сумме" }
+            ];
+            $("pf-cards").innerHTML = cards.map(function (c) {
+                return '<div class="pf-card"><div class="lbl">' + esc(c.lbl) + '</div><div class="val ' + (c.cls || "") + '">' + esc(c.val) + '</div><div class="sub">' + esc(c.sub) + '</div></div>';
+            }).join("");
+        }
+
+        function renderGames() {
+            var t = state.totals || {};
+            var bgv = t.byGame || {};
+            $("pf-games").innerHTML = GAMES.map(function (g) {
+                var d = bgv[g.id] || { total: 0, count: 0 };
+                return '<div class="pf-game">' + g.emoji + ' <b>' + g.name + '</b>: ' + fmt(d.total) + ' <span style="color:var(--text-muted)">· ' + (d.count || 0) + ' поз.</span></div>';
+            }).join("");
+        }
+
+        function renderPl() {
+            var t = state.totals || {};
+            var cost = state.portfolio && state.portfolio.cost;
+            if (!cost) { $("pf-pl").innerHTML = '<span style="color:var(--text-muted)">Укажи вложенную сумму — посчитаю P&amp;L и ROI.</span>'; return; }
+            var pl = (t.total || 0) - cost;
+            var roi = pl / cost * 100;
+            $("pf-pl").innerHTML = '💰 Вложено ' + fmt(cost) + ' → сейчас ' + fmt(t.total || 0) + ' · <b class="' + (pl >= 0 ? "pf-good" : "pf-bad") + '">' + (pl >= 0 ? "+" : "") + fmt(pl) + " (" + (roi >= 0 ? "+" : "") + roi.toFixed(1) + "%)</b>";
+        }
+
+        function renderChart() {
+            var hist = (state.portfolio && state.portfolio.history) || [];
+            var c = $("pf-chart"), ctx = c.getContext("2d");
+            var w = c.clientWidth || 600, h = 220;
+            c.width = w; c.height = h;
+            ctx.clearRect(0, 0, w, h);
+            if (hist.length < 2) { $("pf-nograph").style.display = "flex"; return; }
+            $("pf-nograph").style.display = "none";
+            var min = Infinity, max = -Infinity;
+            for (var i = 0; i < hist.length; i++) { var v = Number(hist[i].total) || 0; if (v < min) min = v; if (v > max) max = v; }
+            if (max === min) { max += 1; min -= 1; }
+            var pad = 34, x0 = pad, x1 = w - 12, y0 = 12, y1 = h - 24;
+            ctx.strokeStyle = "rgba(148,163,184,.25)"; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke();
+            var pts = [];
+            for (var j = 0; j < hist.length; j++) {
+                var x = x0 + (x1 - x0) * (hist.length === 1 ? .5 : j / (hist.length - 1));
+                var y = y1 - (Number(hist[j].total) - min) / (max - min) * (y1 - y0);
+                pts.push([x, y]);
+            }
+            ctx.beginPath(); ctx.moveTo(pts[0][0], y1);
+            for (var k2 = 0; k2 < pts.length; k2++) ctx.lineTo(pts[k2][0], pts[k2][1]);
+            ctx.lineTo(pts[pts.length - 1][0], y1); ctx.closePath();
+            ctx.fillStyle = "rgba(245,158,11,.12)"; ctx.fill();
+            ctx.beginPath();
+            for (var k3 = 0; k3 < pts.length; k3++) { if (k3) ctx.lineTo(pts[k3][0], pts[k3][1]); else ctx.moveTo(pts[k3][0], pts[k3][1]); }
+            ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2; ctx.stroke();
+            for (var k4 = 0; k4 < pts.length; k4++) { ctx.beginPath(); ctx.arc(pts[k4][0], pts[k4][1], 3, 0, Math.PI * 2); ctx.fillStyle = "#f59e0b"; ctx.fill(); }
+            ctx.fillStyle = "rgba(148,163,184,.9)"; ctx.font = "11px Inter, sans-serif";
+            ctx.fillText(fmt(max), 4, 14); ctx.fillText(fmt(min), 4, y1);
+            ctx.fillText(new Date(hist[0].ts).toLocaleDateString("ru-RU"), x0, h - 6);
+            var lastTxt = new Date(hist[hist.length - 1].ts).toLocaleDateString("ru-RU");
+            var tw = ctx.measureText(lastTxt).width;
+            ctx.fillText(lastTxt, x1 - tw, h - 6);
+        }
+
+        function renderHistory() {
+            var hist = ((state.portfolio && state.portfolio.history) || []).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+            if (!hist.length) { $("pf-history").innerHTML = '<span style="color:var(--text-muted);font-size:12px;">История появится после первого обновления.</span>'; return; }
+            var rows = "";
+            for (var i = 0; i < Math.min(12, hist.length); i++) {
+                var cur = hist[i], prev = hist[i + 1];
+                var delta = prev ? (cur.total - prev.total) : null;
+                var dtxt = delta == null ? "—" : '<span class="' + (delta >= 0 ? "pf-good" : "pf-bad") + '">' + (delta >= 0 ? "+" : "") + fmt(delta) + "</span>";
+                rows += "<tr><td>" + new Date(cur.ts).toLocaleDateString("ru-RU") + "</td><td class=\"num\">" + fmt(cur.total) + "</td><td class=\"num\">" + dtxt + "</td><td class=\"num\">" + (cur.count || 0) + "</td></tr>";
+            }
+            $("pf-history").innerHTML = '<table class="pf-table"><thead><tr><th>Дата</th><th class="num">Стоимость</th><th class="num">Δ</th><th class="num">Позиций</th></tr></thead><tbody>' + rows + "</tbody></table>";
+        }
+
+        function renderTop() {
+            if (!state.items || !state.items.length) { $("pf-top").innerHTML = '<span style="color:var(--text-muted);font-size:12px;">Загрузи инвентарь заново — после перезагрузки страницы детализация предметов доступна только по свежей оценке.</span>'; return; }
+            var arr = state.items.slice().sort(function (a, b) { return b.total - a.total; }).slice(0, 20);
+            var rows = arr.map(function (it) {
+                return "<tr><td>" + gameLabel(it.game) + "</td><td>" + esc(it.name) + "</td><td class=\"num\">" + (it.qty || 1) + "</td><td class=\"num\">" + fmt(it.price) + "</td><td class=\"num\"><b>" + fmt(it.total) + "</b></td></tr>";
+            }).join("");
+            $("pf-top").innerHTML = '<div style="overflow-x:auto;"><table class="pf-table"><thead><tr><th>Игра</th><th>Предмет</th><th class="num">Кол-во</th><th class="num">Цена</th><th class="num">Стоимость</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
+        }
+
+        function renderAll() {
+            var dash = $("pf-dash");
+            if (!state.totals) return;
+            dash.style.display = "block";
+            var cst = state.portfolio && state.portfolio.cost;
+            if (document.activeElement !== $("pf-cost")) $("pf-cost").value = cst || "";
+            renderCards(); renderGames(); renderPl(); renderChart(); renderHistory(); renderTop();
+        }
+
+        async function loadSaved(steamid) {
+            state.steamid = steamid;
+            try {
+                var r = await fetch(API + "/api/portfolio?steamid=" + steamid).then(function (x) { return x.json(); });
+                if (r.ok && r.portfolio) {
+                    state.portfolio = r.portfolio;
+                    if (r.portfolio.last) state.totals = r.portfolio.last;
+                    renderAll();
+                }
+            } catch (e) {}
+        }
+
+        $("pf-load").addEventListener("click", async function () {
+            var sid = extractSteamId($("pf-steamid").value);
+            if (!sid) { alert("Укажи SteamID64 (17 цифр) или ссылку вида https://steamcommunity.com/profiles/7656..."); return; }
+            state.steamid = sid;
+            $("pf-load").disabled = true;
+            try { await loadAll(sid); } catch (e) { setStatus("❌ " + e.message, "var(--red)"); }
+            $("pf-load").disabled = false;
+        });
+
+        $("pf-save-cost").addEventListener("click", async function () {
+            if (!state.steamid) return;
+            var v = $("pf-cost").value;
+            var cost = v === "" ? null : Number(v);
+            if (cost !== null && !(cost >= 0)) { alert("Введи сумму ≥ 0"); return; }
+            var r = await fetch(API + "/api/portfolio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ steamid: state.steamid, cost: cost }) }).then(function (x) { return x.json(); });
+            if (r.ok) { state.portfolio = r.portfolio; renderAll(); } else alert(r.error || "Ошибка");
+        });
+
+        $("pf-csv").addEventListener("click", function () {
+            if (!state.items || !state.items.length) { alert("Сначала загрузи инвентарь — CSV строится по текущим предметам."); return; }
+            var lines = ["game,name,qty,price_usd,total_usd"];
+            state.items.forEach(function (it) {
+                var g = gameLabel(it.game).split(" ")[1] || it.game;
+                lines.push([g, '"' + String(it.name).replace(/"/g, '""') + '"', it.qty || 1, it.price || 0, it.total || 0].join(","));
+            });
+            var blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+            var a = document.createElement("a");
+            a.href = URL.createObjectURL(blob); a.download = "portfolio_" + state.steamid + ".csv";
+            document.body.appendChild(a); a.click(); a.remove();
+        });
+
+        (function init() {
+            var p = new URLSearchParams(location.search);
+            var sid = extractSteamId(p.get("steamid") || "");
+            if (sid) { $("pf-steamid").value = sid; loadSaved(sid); }
+        })();
+
+        window.addEventListener("resize", function () { if (state.totals) renderChart(); });
+    })();
+    </script>
+    <script src="nav.js"></script>
+</body>
+</html>
