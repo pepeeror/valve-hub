@@ -718,6 +718,64 @@ async function tgSaveChat(env, chatId, rec) {
   await env.VALVEHUB_DB.put("tg_chat:" + chatId, JSON.stringify(rec));
 }
 
+async function skinportRefreshAdmin(env, body) {
+  const apps = ["730", "440", "570"];
+  const keep = new Set(Array.isArray(body.keep) ? body.keep.map(String) : []);
+  const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+  const prices = {}, phases = {};
+  const appsDone = [];
+  for (const app of apps) {
+    let arr;
+    try {
+      const r = await fetch("https://api.skinport.com/v1/items?app_id=" + app + "&currency=USD", { headers: { "User-Agent": UA } });
+      if (!r.ok) {
+        const detail = (await r.text()).slice(0, 200);
+        return jsonResponse({ ok: false, error: "Skinport app " + app + " HTTP " + r.status, detail, appsDone }, 502);
+      }
+      arr = await r.json();
+    } catch (e) {
+      return jsonResponse({ ok: false, error: "Skinport app " + app + ": " + e.message, appsDone }, 502);
+    }
+    if (!Array.isArray(arr)) return jsonResponse({ ok: false, error: "Skinport app " + app + " — ответ не массив", appsDone }, 502);
+    appsDone.push(app);
+    for (const it of arr) {
+      const name = it && it.market_hash_name;
+      if (!name) continue;
+      if (app !== "730" && keep.size && !keep.has(name)) continue;
+      const minP = Number(it.min_price), sugP = Number(it.suggested_price), q = Number(it.quantity) || 0;
+      if (it.version && /Doppler/i.test(name)) {
+        const usd = minP > 0 ? +minP.toFixed(2) : (sugP > 0 ? +sugP.toFixed(2) : 0);
+        if (usd > 0) {
+          const bucket = phases[name] || (phases[name] = {});
+          const cur = bucket[it.version];
+          if (!cur || usd < cur.usd) bucket[it.version] = { usd, qty: q, ...(minP > 0 ? {} : { est: true }) };
+          else cur.qty += q;
+        }
+      }
+      if (minP > 0) {
+        const cur = prices[name];
+        if (cur && cur.src === "skinport") { cur.qty += q; if (minP < cur.usd) cur.usd = +minP.toFixed(2); }
+        else if (!cur || cur.src === "skinport_est") { prices[name] = { usd: +minP.toFixed(2), qty: q, src: "skinport" }; }
+      } else if (sugP > 0 && !prices[name]) {
+        prices[name] = { usd: +sugP.toFixed(2), qty: 0, src: "skinport_est" };
+      }
+    }
+  }
+  const prev = await env.VALVEHUB_DB.get("catalog_market", { type: "json" });
+  let restoredPrev = 0;
+  if (prev && prev.prices) {
+    for (const [n, p] of Object.entries(prev.prices)) {
+      if (!prices[n] && p && p.usd > 0) { prices[n] = p; restoredPrev++; }
+    }
+  }
+  const priceCount = Object.keys(prices).length, phaseNames = Object.keys(phases).length;
+  if (priceCount < 30000 || phaseNames < 50) {
+    return jsonResponse({ ok: false, error: "Недостаточно данных для записи: цен " + priceCount + ", фаз " + phaseNames + " — прошлые не тронуты", appsDone, priceCount, phaseNames }, 502);
+  }
+  await env.VALVEHUB_DB.put("catalog_market", JSON.stringify({ updated: Date.now(), source: "skinport", prices, phases }));
+  return jsonResponse({ ok: true, count: priceCount, phaseNames, restoredPrev, appsDone });
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
@@ -927,7 +985,7 @@ export default {
       }
 
       try {
-        const resp = await fetch(xmlUrl, { headers: { "User-Agent": "Mozilla/5.0 VALVEHUB/1.5" } });
+      const resp = await fetch(xmlUrl, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" } });
         if (!resp.ok) return jsonResponse({ ok: false, error: "Steam временно недоступен (" + resp.status + ")" }, 502);
         const xml = await resp.text();
         const errMsg = extractXmlTag(xml, "error");
@@ -976,7 +1034,7 @@ export default {
 
       try {
         const invResp = await fetch(`https://${STEAM_HOST}/inventory/${steamid}/${appid}/2?l=english&count=100`, {
-          headers: { "User-Agent": "Mozilla/5.0 VALVEHUB/1.5" }
+          headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" }
         });
         if (!invResp.ok) return jsonResponse({ ok: false, error: "Инвентарь скрыт или недоступен (" + invResp.status + ")" }, 403);
         const data = await invResp.json();
@@ -1113,6 +1171,10 @@ export default {
         const body = await request.json();
         if (!env.ADMIN_SECRET || body.secret !== env.ADMIN_SECRET) {
           return jsonResponse({ ok: false, error: "Неверный пароль администратора" }, 403);
+        }
+        if (body.action === "skinport_refresh") {
+          if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+          return await skinportRefreshAdmin(env, body);
         }
         if (body.action === "create_key" && env.VALVEHUB_DB) {
           const newKey = "VH-" + Math.random().toString(36).substring(2, 10).toUpperCase();
@@ -1463,6 +1525,12 @@ export default {
         const incomingCount = Object.keys(data.prices).length;
         if (incomingCount < 500) {
           return jsonResponse({ ok: false, error: "Слишком мало цен (" + incomingCount + ") — не перезаписываю прошлые" }, 400);
+        }
+        if (Array.isArray(data.apps)) {
+          const have = new Set(data.apps.map(String));
+          if (!["730", "440", "570"].every(a => have.has(a))) {
+            return jsonResponse({ ok: false, error: "Неполные данные Skinport (пришли только: " + data.apps.join(", ") + ") — не перезаписываю прошлые" }, 400);
+          }
         }
         if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
         const marketRecord = {
