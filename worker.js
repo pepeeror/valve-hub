@@ -680,7 +680,8 @@ async function keyState(env, rawKey) {
   if (!code) return { valid: false, error: "Введите ключ" };
   if (!env.VALVEHUB_DB) return { valid: false, error: "Хранилище недоступно" };
   const record = await env.VALVEHUB_DB.get("pro_key:" + code, { type: "json" });
-  if (!record || !record.active) return { valid: false, error: "Неверный или уже использованный PRO-ключ" };
+  if (!record) return { valid: false, error: "Неверный или уже использованный PRO-ключ" };
+  if (!record.active) return { valid: false, error: "Ключ отключён администратором" };
   if (record.expires && record.expires <= Date.now()) return { valid: false, error: "Срок действия PRO-ключа истёк" };
   if (record.maxUses && (record.uses || 0) >= record.maxUses) return { valid: false, error: "Лимит активаций ключа исчерпан" };
   return { valid: true, code, plan: normPlanName(record.plan), expires: record.expires || null, record };
@@ -1197,9 +1198,15 @@ export default {
           const keys = [];
           for (const k of list.keys) {
             const rec = await env.VALVEHUB_DB.get(k.name, { type: "json" });
+            const enabled = !!(rec && rec.active);
+            const expired = !!(rec && rec.expires && rec.expires <= Date.now());
+            const exhausted = !!(rec && rec.maxUses && (rec.uses || 0) >= rec.maxUses);
             keys.push({
               key: k.name.replace("pro_key:", ""),
-              active: !!(rec && rec.active) && !(rec.expires && rec.expires <= Date.now()),
+              active: enabled && !expired && !exhausted,
+              enabled: enabled,
+              expired: expired,
+              exhausted: exhausted,
               plan: (rec && rec.plan) || "PRO",
               created: (rec && rec.created) || null,
               expires: (rec && rec.expires) || null,
@@ -1209,6 +1216,16 @@ export default {
           }
           keys.sort((a, b) => (b.created || 0) - (a.created || 0));
           return jsonResponse({ ok: true, count: keys.length, keys });
+        }
+        if (body.action === "set_key_active" && env.VALVEHUB_DB) {
+          const key = (body.key || "").trim().toUpperCase();
+          if (!key) return jsonResponse({ ok: false, error: "Нет ключа" }, 400);
+          if (typeof body.enabled !== "boolean") return jsonResponse({ ok: false, error: "Нужно enabled: true/false" }, 400);
+          const rec = await env.VALVEHUB_DB.get(`pro_key:${key}`, { type: "json" });
+          if (!rec) return jsonResponse({ ok: false, error: "Ключ не найден" }, 404);
+          rec.active = body.enabled;
+          await env.VALVEHUB_DB.put(`pro_key:${key}`, JSON.stringify(rec));
+          return jsonResponse({ ok: true, key, enabled: rec.active });
         }
         if (body.action === "delete_key" && env.VALVEHUB_DB) {
           const key = (body.key || "").trim().toUpperCase();

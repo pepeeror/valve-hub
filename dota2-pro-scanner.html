@@ -291,6 +291,9 @@
     }
     document.addEventListener('DOMContentLoaded', checkDotaProStatus);
     window.addEventListener('load', checkDotaProStatus);
+    window.addEventListener('load', function() {
+      if (window.VH && window.VH.validatePro) window.VH.validatePro().then(checkDotaProStatus);
+    });
 
     function renderArcanas(list) {
       const grid = document.getElementById("arcanasGrid");

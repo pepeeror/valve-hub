@@ -378,14 +378,23 @@
             }
             tb.innerHTML = list.map(k => {
                 const key = esc(k.key);
+                const enabled = k.enabled !== false;
+                const expired = k.expired !== undefined ? k.expired : !!(k.expires && k.expires <= Date.now());
+                const exhausted = k.exhausted !== undefined ? k.exhausted : !!((k.maxUses || 0) > 0 && (k.uses || 0) >= k.maxUses);
+                const status = !enabled ? '⛔ отключён' : (expired ? '⌛ истёк' : (exhausted ? '🚫 лимит исчерпан' : '✅ активен'));
+                const toggleLabel = enabled ? '⛔ Отключить' : '✅ Включить';
+                const toggleStyle = enabled
+                    ? 'color:var(--gold);background:rgba(245,158,11,0.10);border-color:rgba(245,158,11,0.35);'
+                    : 'color:var(--green);background:rgba(16,185,129,0.12);border-color:rgba(16,185,129,0.35);';
                 return '<tr>' +
                     '<td style="font-family:monospace;">' + key + '</td>' +
                     '<td>' + esc(k.plan) + '</td>' +
-                    '<td>' + (k.active ? '✅ активен' : '—') + '</td>' +
+                    '<td>' + (enabled ? '' : '⛔ ') + (k.active ? '✅ активен' : status.replace('⛔ ', '')) + '</td>' +
                     '<td>' + (k.expires ? new Date(k.expires).toLocaleString("ru-RU") + (k.expires <= Date.now() ? ' (истёк)' : '') : 'бессрочный') + '</td>' +
                     '<td>' + ((k.maxUses || 0) > 0 ? (k.uses || 0) + ' / ' + k.maxUses : '∞') + '</td>' +
                     '<td>' + fmtDate(k.created) + '</td>' +
-                    '<td style="text-align:right;"><button type="button" class="btn" data-del-key="' + key + '" style="width:auto;padding:6px 10px;font-size:12px;background:rgba(239,68,68,0.12);color:var(--red);border-color:rgba(239,68,68,0.3);">Удалить</button></td>' +
+                    '<td style="text-align:right;white-space:nowrap;"><div style="display:inline-flex;gap:6px;align-items:center;"><button type="button" class="btn" data-toggle-key="' + key + '" data-next-enabled="' + (enabled ? '0' : '1') + '" style="width:auto;padding:6px 10px;font-size:12px;' + toggleStyle + '">' + toggleLabel + '</button>' +
+                    '<button type="button" class="btn" data-del-key="' + key + '" style="width:auto;padding:6px 10px;font-size:12px;background:rgba(239,68,68,0.12);color:var(--red);border-color:rgba(239,68,68,0.3);">Удалить</button></div></td>' +
                     '</tr>';
             }).join("");
         }
@@ -473,6 +482,19 @@
             });
 
             document.getElementById("keys-tbody").addEventListener("click", async (e) => {
+                const toggleBtn = e.target.closest("[data-toggle-key]");
+                if (toggleBtn) {
+                    const key = toggleBtn.getAttribute("data-toggle-key");
+                    const nextEnabled = toggleBtn.getAttribute("data-next-enabled") === "1";
+                    const verb = nextEnabled ? "Включить" : "Отключить";
+                    if (!confirm(verb + " ключ " + key + "?" + (nextEnabled ? "" : " Он сразу перестанет работать на сайте и в боте."))) return;
+                    const res = await adminCall({ action: "set_key_active", key: key, enabled: nextEnabled });
+                    if (res.ok) {
+                        setStatus("admin-status", (nextEnabled ? "✅ Ключ включён: " : "⛔ Ключ отключён: ") + key, nextEnabled ? "var(--green)" : "var(--gold)");
+                        await refreshKeys();
+                    } else alert("❌ " + (res.error || "Ошибка"));
+                    return;
+                }
                 const btn = e.target.closest("[data-del-key]");
                 if (!btn) return;
                 const key = btn.getAttribute("data-del-key");

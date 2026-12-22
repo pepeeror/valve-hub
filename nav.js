@@ -35,14 +35,42 @@ window.VH = {
     if (localStorage.getItem("vh_pro_active") !== "1") return false;
     const exp = Number(localStorage.getItem("vh_pro_expires") || 0);
     if (exp && Date.now() > exp) {
-      localStorage.removeItem("vh_pro_active");
-      localStorage.removeItem("vh_pro_key");
-      localStorage.removeItem("vh_pro_expires");
-      localStorage.removeItem("vh_pro_plan");
-      localStorage.removeItem("valvehub_pro_unlocked");
+      this.clearProAccess();
       return false;
     }
     return true;
+  },
+
+  clearProAccess() {
+    ["vh_pro_active", "vh_pro_key", "vh_pro_expires", "vh_pro_plan", "valvehub_pro_unlocked"]
+      .forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+  },
+
+  // Перепроверка уже сохранённого доступа на сервере: если ключ отключили,
+  // стираем локальную активацию. При сетевой ошибке не выкидываем пользователя.
+  async validatePro() {
+    if (localStorage.getItem("vh_pro_active") !== "1") return false;
+    const key = (localStorage.getItem("vh_pro_key") || "").trim();
+    if (!key) return this.isPro();
+    try {
+      const res = await fetch(`${VH_API}/api/key-info`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: key.toUpperCase() })
+      });
+      const data = await res.json();
+      if (data && data.ok && data.valid) {
+        if (data.plan) localStorage.setItem("vh_pro_plan", data.plan);
+        if (data.expires) localStorage.setItem("vh_pro_expires", String(data.expires));
+        else localStorage.removeItem("vh_pro_expires");
+        return true;
+      }
+      if (data && data.valid === false) {
+        this.clearProAccess();
+        return false;
+      }
+    } catch (e) {}
+    return this.isPro();
   },
 
   // Серверная активация одноразового PRO-ключа

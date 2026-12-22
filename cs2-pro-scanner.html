@@ -465,6 +465,13 @@
             renderContracts();
             renderArb();
             loadLive();
+            if (window.VH && window.VH.validatePro) {
+                window.VH.validatePro().then(function() {
+                    checkProStatus();
+                    renderContracts();
+                    renderArb();
+                });
+            }
         };
     </script>
     

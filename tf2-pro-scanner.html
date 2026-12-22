@@ -822,6 +822,13 @@
             calcPricer();
             loadRates();
             loadLive();
+            if (window.VH && window.VH.validatePro) {
+                window.VH.validatePro().then(function() {
+                    checkProStatus();
+                    renderTF2Table();
+                    renderArbTable();
+                });
+            }
         };
     </script>
     
