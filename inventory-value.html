@@ -3,46 +3,133 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Оценка стоимости инвентаря Steam (CS2, Dota 2, TF2) — Вывод в реал и Steam | VALVE HUB</title>
-    <meta name="description" content="Оценка инвентаря Steam для CS2, Dota 2 и TF2: проверка профиля, живой поиск предметов Steam Market с ценами и расчёт выплаты на карту (USD, BYN, RUB, KZT) и баланс Steam.">
+    <title>Оценка инвентаря Steam по ID — CS2, Dota 2, TF2 | VALVE HUB</title>
+    <meta name="description" content="Оценка инвентаря Steam для CS2, Dota 2 и TF2: введи SteamID64, ссылку на профиль или ник и получи все предметы с ценами и общей стоимостью.">
     <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-        .game-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+        main { padding-top: 30px; }
+
+        .hero-inv {
+            background: radial-gradient(circle at top, #1a2235 0%, var(--bg-card) 70%);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 30px 26px;
+            margin-bottom: 24px;
+        }
+        .hero-inv .eyebrow {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: .8px;
+            color: var(--green);
+            border: 1px solid rgba(16,185,129,.35);
+            background: rgba(16,185,129,.08);
+            padding: 4px 10px;
+            border-radius: 999px;
+            margin-bottom: 12px;
+        }
+        .hero-inv h1 { font-size: 32px; font-weight: 800; color: #fff; margin-bottom: 8px; line-height: 1.2; }
+        .hero-inv p { color: var(--text-muted); max-width: 780px; font-size: 15px; }
+
+        .game-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
         .g-tab {
-            background: var(--bg-input); border: 1px solid var(--border); color: var(--text-muted);
-            padding: 8px 16px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            padding: 9px 16px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: var(--font);
+            transition: .15s;
         }
-        .g-tab.active { background: rgba(59, 130, 246, 0.2); border-color: var(--accent); color: #fff; }
-        .payout-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 14px; }
-        .pay-card { background: var(--bg-input); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-        .pay-card.best { border-color: var(--green); background: rgba(16, 185, 129, 0.09); }
-        .pay-card small { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
-        .pay-card b { font-size: 22px; font-weight: 800; font-family: monospace; color: #fff; }
-        .inv-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-        .inv-table th { text-align: left; font-size: 11px; color: var(--text-muted); padding: 9px; background: var(--bg-input); border-bottom: 1px solid var(--border); }
-        .inv-table td { padding: 8px 9px; border-bottom: 1px solid var(--border); font-size: 13px; }
-        .inv-table input { padding: 6px 8px; font-size: 13px; }
-        .owner-banner {
-            display: flex; align-items: center; gap: 12px; background: #101622;
-            border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; margin-top: 12px; flex-wrap: wrap;
+        .g-tab:hover { border-color: var(--accent); color: #fff; }
+        .g-tab.active { background: rgba(59,130,246,.16); border-color: var(--accent); color: #fff; }
+
+        .lookup-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+        .lookup-row input { flex: 1 1 300px; min-width: 0; }
+        .lookup-row .btn { flex: 0 0 auto; width: auto; min-width: 190px; padding: 12px 20px; font-family: var(--font); font-size: 15px; }
+        .lookup-row .btn:disabled { opacity: .6; cursor: wait; }
+        .hint { font-size: 12px; color: var(--text-muted); margin-top: 10px; line-height: 1.55; }
+        .hint code { color: var(--gold); font-size: 11px; }
+
+        .status-box {
+            margin-top: 14px;
+            padding: 11px 14px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--bg-input);
+            font-size: 13px;
+            color: var(--text-muted);
         }
-        .curr-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+        .status-box.ok { border-color: rgba(16,185,129,.45); color: var(--green); }
+        .status-box.warn { border-color: rgba(245,158,11,.45); color: var(--gold); }
+        .status-box.err { border-color: rgba(239,68,68,.45); color: #fca5a5; }
+
+        .profile-card {
+            display: flex; align-items: center; gap: 13px; flex-wrap: wrap;
+            background: #101622; border: 1px solid var(--border);
+            border-radius: 12px; padding: 12px 15px; margin-top: 14px;
+        }
+        .profile-card img { width: 48px; height: 48px; border-radius: 8px; border: 1px solid var(--border); object-fit: cover; }
+        .profile-card .p-name { font-size: 16px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+        .profile-card .p-meta { font-size: 12px; color: var(--text-muted); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .profile-card .p-meta a { color: var(--accent); }
+        .vac-ok { color: var(--green); border: 1px solid rgba(16,185,129,.35); border-radius: 6px; padding: 1px 6px; font-size: 10px; font-weight: 700; }
+        .vac-ban { color: var(--red); border: 1px solid rgba(239,68,68,.35); border-radius: 6px; padding: 1px 6px; font-size: 10px; font-weight: 700; }
+
+        .result-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+        .result-head .calc-title { margin: 0; padding: 0; border: 0; }
+        .currency-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        .currency-bar > span { font-size: 12px; color: var(--text-muted); }
         .c-btn {
             background: var(--bg-input); border: 1px solid var(--border); color: var(--text-muted);
-            padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer;
+            padding: 6px 10px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: var(--font);
         }
-        .c-btn.active { border-color: var(--gold); color: var(--gold); background: rgba(245, 158, 11, 0.14); }
-        .search-results-box {
-            display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; margin-bottom: 10px;
+        .c-btn:hover { color: #fff; border-color: var(--gold); }
+        .c-btn.active { border-color: var(--gold); color: var(--gold); background: rgba(245,158,11,.12); }
+
+        .total-card {
+            background: linear-gradient(135deg, rgba(16,185,129,.12), rgba(16,185,129,.02));
+            border: 1px solid rgba(16,185,129,.35);
+            border-radius: 14px;
+            padding: 18px 20px;
         }
-        .sr-chip {
-            background: #131b2b; border: 1px solid var(--border); color: #fff;
-            padding: 6px 11px; border-radius: 8px; font-size: 12px; cursor: pointer;
-            display: inline-flex; align-items: center; gap: 6px;
+        .total-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 3px; }
+        .total-value { font-size: 36px; font-weight: 800; color: var(--green); font-family: monospace; line-height: 1.2; overflow-wrap: anywhere; }
+        .total-usd-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; min-height: 18px; }
+        .total-meta { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+
+        .notice {
+            margin-top: 12px; padding: 10px 13px; border: 1px solid rgba(245,158,11,.35);
+            background: rgba(245,158,11,.06); border-radius: 9px; color: #fcd34d; font-size: 12px; line-height: 1.55;
         }
-        .sr-chip:hover { border-color: var(--accent); background: rgba(59, 130, 246, 0.15); }
-        .sr-chip img { width: 20px; height: 20px; border-radius: 4px; object-fit: cover; }
+        .notice div + div { margin-top: 5px; }
+
+        .table-wrap { margin-top: 15px; overflow-x: auto; }
+        .inv-table { width: 100%; border-collapse: collapse; min-width: 560px; }
+        .inv-table th { text-align: left; font-size: 11px; color: var(--text-muted); padding: 9px 10px; background: var(--bg-input); border-bottom: 1px solid var(--border); font-weight: 600; }
+        .inv-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle; }
+        .inv-table tr:hover td { background: rgba(59,130,246,.04); }
+        .item-cell { display: flex; align-items: center; gap: 9px; min-width: 230px; }
+        .item-cell img { width: 28px; height: 28px; object-fit: contain; border-radius: 4px; flex: 0 0 auto; }
+        .item-name { color: #fff; font-weight: 600; overflow-wrap: anywhere; }
+        .num { font-family: monospace; text-align: right; white-space: nowrap; }
+        .sum { color: var(--green); font-weight: 700; }
+        .tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 5px; margin-left: 6px; vertical-align: middle; white-space: nowrap; }
+        .tag-off { color: var(--text-muted); border: 1px solid var(--border); }
+        .tag-noprice { color: var(--gold); border: 1px solid rgba(245,158,11,.35); }
+
+        @media (max-width: 640px) {
+            main { padding: 20px 12px; }
+            .hero-inv { padding: 22px 18px; }
+            .hero-inv h1 { font-size: 25px; }
+            .calculator-section { padding: 18px 15px; }
+            .lookup-row .btn { width: 100%; flex-basis: 100%; }
+            .total-value { font-size: 29px; }
+        }
     </style>
 </head>
 <body>
@@ -54,358 +141,370 @@
     </header>
 
     <main>
-        <div style="margin-bottom: 24px;">
-            <h1 style="font-size: 28px; margin-bottom: 8px;">💼 Оценка стоимости инвентаря Steam</h1>
-            <p style="color: var(--text-muted);">Проверка профиля Steam, живой поиск по всей базе предметов CS2 / Dota 2 / TF2 и расчёт чистой выплаты на карту или баланс Steam.</p>
-        </div>
-
-        <!-- Сканер профиля Steam -->
-        <section class="calculator-section">
-            <h2 class="calc-title">🔍 Проверка аккаунта Steam</h2>
-            <div class="game-tabs">
-                <button type="button" class="g-tab active" data-app="730" onclick="selectGame(730, this)">🔫 CS2</button>
-                <button type="button" class="g-tab" data-app="570" onclick="selectGame(570, this)">⚔️ Dota 2</button>
-                <button type="button" class="g-tab" data-app="440" onclick="selectGame(440, this)">🎩 Team Fortress 2</button>
-            </div>
-
-            <div class="form-row" style="margin-bottom:0;">
-                <div class="form-group" style="flex:3;margin:0;">
-                    <input type="text" id="inv-steam-q" placeholder="Вставьте ссылку на профиль, ник, SteamID64 или Friend ID...">
-                </div>
-                <div class="form-group" style="flex:1;margin:0;">
-                    <button type="button" id="btn-load-inv" class="btn" style="width:100%;height:100%;">Проверить профиль</button>
-                </div>
-            </div>
-            <div id="inv-status"></div>
-            <div id="auto-inv"></div>
+        <section class="hero-inv">
+            <span class="eyebrow">CS2 · DOTA 2 · TF2 · ПУБЛИЧНЫЙ ИНВЕНТАРЬ</span>
+            <h1>💼 Оценка инвентаря по Steam ID</h1>
+            <p>Вставь SteamID64, ссылку на профиль или ник — телефонный агент загрузит все предметы из открытого инвентаря и посчитает рыночную стоимость. Без ручного подбора и локальных списков.</p>
         </section>
 
-        <!-- Живой поиск по всей базе Steam и таблица инвентаря -->
         <section class="calculator-section">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-                <h2 class="calc-title" style="margin:0;">📊 Подбор предметов и расчёт выплаты</h2>
-                <div class="curr-bar" style="margin:0;">
-                    <span style="font-size:12px;color:var(--text-muted);">Валюта:</span>
-                    <button type="button" class="c-btn active" data-cur="USD" onclick="setCur('USD', this)">$ USD</button>
-                    <button type="button" class="c-btn" data-cur="BYN" onclick="setCur('BYN', this)">BYN</button>
-                    <button type="button" class="c-btn" data-cur="RUB" onclick="setCur('RUB', this)">₽ RUB</button>
-                    <button type="button" class="c-btn" data-cur="KZT" onclick="setCur('KZT', this)">₸ KZT</button>
+            <h2 class="calc-title">1. Выбери игру и введи Steam ID</h2>
+            <div class="game-tabs" role="tablist" aria-label="Игра">
+                <button type="button" class="g-tab active" data-app="730">🔫 CS2</button>
+                <button type="button" class="g-tab" data-app="570">⚔️ Dota 2</button>
+                <button type="button" class="g-tab" data-app="440">🎩 Team Fortress 2</button>
+            </div>
+
+            <div class="lookup-row">
+                <input type="text" id="inv-steam-q" placeholder="SteamID64, ссылка на профиль или ник..." autocomplete="off" aria-label="SteamID64, ссылка на профиль или ник">
+                <button type="button" id="btn-load-inv" class="btn">Проверить профиль</button>
+            </div>
+            <p class="hint">Профиль и инвентарь Steam должны быть открыты. Если ввести 17-значный SteamID64 или вставить ссылку <code>/profiles/…</code> — загрузка начнётся сама.</p>
+            <div id="inv-status" class="status-box" hidden></div>
+            <div id="profile-box"></div>
+        </section>
+
+        <section id="result-section" class="calculator-section" hidden>
+            <div class="result-head">
+                <h2 class="calc-title">2. Инвентарь и оценка</h2>
+                <div class="currency-bar" aria-label="Валюта">
+                    <span>Валюта:</span>
+                    <button type="button" class="c-btn active" data-cur="USD">$ USD</button>
+                    <button type="button" class="c-btn" data-cur="BYN">BYN</button>
+                    <button type="button" class="c-btn" data-cur="RUB">₽ RUB</button>
+                    <button type="button" class="c-btn" data-cur="KZT">₸ KZT</button>
                 </div>
             </div>
 
-            <div class="form-row" style="margin-bottom:6px;">
-                <div class="form-group" style="flex:2;margin-bottom:0;">
-                    <label for="add-item-name">Живой поиск по всей базе Steam Market (введите от 2 букв)</label>
-                    <input type="text" id="add-item-name" placeholder="Например: Redline, Asiimov, Manifold, Key, Dragon...">
-                    <div style="font-size:11px;color:var(--gold);margin-top:6px;">⚠️ Вводите точное английское название предмета, как на Steam Market, — иначе поиск ничего не найдёт.</div>
-                </div>
-                <div class="form-group" style="flex:0.7;margin-bottom:0;">
-                    <label for="add-item-qty">Кол-во</label>
-                    <input type="number" id="add-item-qty" value="1" min="1">
-                </div>
-                <div class="form-group" style="flex:0.9;margin-bottom:0;">
-                    <label for="add-item-price">Цена Steam ($)</label>
-                    <input type="number" id="add-item-price" value="0" min="0" step="0.01">
-                </div>
-                <div class="form-group" style="flex:0.8;display:flex;align-items:flex-end;margin-bottom:0;">
-                    <button type="button" id="btn-add-row" class="btn" style="width:100%;">+ Добавить</button>
-                </div>
+            <div class="total-card">
+                <div class="total-label">Рыночная стоимость инвентаря</div>
+                <div class="total-value" id="total-value">$0.00</div>
+                <div class="total-usd-sub" id="total-usd-sub"></div>
+                <div class="total-meta" id="total-meta"></div>
             </div>
-            <div id="live-search-box" class="search-results-box"></div>
 
-            <div style="overflow-x:auto;">
+            <div id="result-notice" class="notice" hidden></div>
+
+            <div class="table-wrap">
                 <table class="inv-table">
                     <thead>
                         <tr>
                             <th>Предмет</th>
-                            <th style="width:85px;">Кол-во</th>
-                            <th style="width:115px;">Цена Steam ($)</th>
-                            <th style="width:120px;">Сумма</th>
-                            <th style="width:45px;"></th>
+                            <th style="width:75px;">Кол-во</th>
+                            <th style="width:120px; text-align:right;">Цена</th>
+                            <th style="width:125px; text-align:right;">Сумма</th>
                         </tr>
                     </thead>
                     <tbody id="inv-tbody"></tbody>
                 </table>
             </div>
 
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap;gap:8px;">
-                <span style="font-size:12px;color:var(--text-muted);" id="inv-count-lbl">Предметов: 0</span>
-                <button type="button" id="btn-clear-inv" class="c-btn" style="color:var(--red);">🗑️ Очистить список</button>
-            </div>
-
-            <div class="payout-grid">
-                <div class="pay-card">
-                    <small>Общая цена в Steam</small>
-                    <b id="out-gross">$0.00</b>
-                </div>
-                <div class="pay-card">
-                    <small>На баланс Steam (-13.04%)</small>
-                    <b id="out-steam" style="color:var(--accent);">$0.00</b>
-                </div>
-                <div class="pay-card best">
-                    <small>Вывод в реал на карту / USDT (~68%)</small>
-                    <b id="out-cash" style="color:var(--green);">$0.00</b>
-                </div>
-            </div>
+            <p class="hint" id="result-foot"></p>
         </section>
     </main>
 
     <footer>
         <p>&copy; 2026 VALVE HUB — Инструменты для игроков и трейдеров CS2, Dota 2 и TF2</p>
     </footer>
+
     <script>
-        const API_BASE = ["https:/", "valvehub-api.pepeeror.workers.dev"].join("/");
+        "use strict";
+
+        const API_BASE = "https://valvehub-api.pepeeror.workers.dev";
+        const GAME_LABEL = { "730": "CS2", "570": "Dota 2", "440": "TF2" };
+        const FALLBACK_RATES = { USD: 1, BYN: 3.28, RUB: 98.5, KZT: 495 };
+        const POLL_MS = 2500, POLL_TRIES = 48;
+
         let currentApp = 730;
         let currentCur = "USD";
-        let rates = { USD: 1, BYN: 3.28, RUB: 98.5, KZT: 495.0 };
-        let sym = { USD: "$", BYN: "BYN ", RUB: "₽", KZT: "₸" };
-        // FIX: демо-предметы убраны — пользователь должен видеть пустой список, а не чужой инвентарь.
-        let items = [];
-        let lastSteamId = null; // чтобы переключение игры перезапрашивало инвентарь
+        let rates = Object.assign({}, FALLBACK_RATES);
+        let ratesLive = false;
+        let lastSteamId = null;
+        let profile = null;
+        let result = null;
+        let lookupSeq = 0;
+        let autoTimer = null;
+        let lastAuto = "";
+        let busy = false;
 
-        // FIX: безопасное экранирование HTML — защита от XSS в названиях предметов/профилей.
+        const $ = (id) => document.getElementById(id);
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
         function esc(s) {
             return String(s == null ? "" : s)
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#39;");
+                .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
         }
 
         function fmtMoney(usd) {
-            const val = usd * (rates[currentCur] || 1);
-            return sym[currentCur] + val.toFixed(currentCur === "KZT" ? 0 : 2);
+            const cur = currentCur;
+            const value = Number(usd || 0) * (rates[cur] || 1);
+            const digits = cur === "KZT" ? 0 : 2;
+            const n = new Intl.NumberFormat("ru-RU", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+            if (cur === "USD") return "$" + n;
+            if (cur === "BYN") return n + " BYN";
+            if (cur === "RUB") return n + " ₽";
+            return n + " ₸";
         }
 
-        function selectGame(appId, btn) {
-            currentApp = appId;
-            document.querySelectorAll(".g-tab").forEach(b => b.classList.remove("active"));
-            btn.classList.add("active");
-            const q = document.getElementById("add-item-name").value.trim();
-            if (q.length >= 2) searchMarket(q);
-            // Если профиль уже проверяли — перезапрашиваем инвентарь для новой игры.
-            if (lastSteamId) requestInventory(lastSteamId, appId);
+        async function fetchJSON(url, opts, timeoutMs) {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), timeoutMs || 15000);
+            try {
+                const r = await fetch(url, Object.assign({}, opts || {}, { signal: ctrl.signal }));
+                let d;
+                try { d = await r.json(); } catch (e) { throw new Error("Сервер вернул не JSON (HTTP " + r.status + ")"); }
+                return d;
+            } finally {
+                clearTimeout(timer);
+            }
         }
 
-        function setCur(cur, btn) {
+        function setStatus(msg, type) {
+            const box = $("inv-status");
+            if (!msg) { box.hidden = true; box.innerHTML = ""; return; }
+            box.hidden = false;
+            box.className = "status-box" + (type ? " " + type : "");
+            box.innerHTML = msg;
+        }
+
+        function setBusy(on) {
+            busy = !!on;
+            const btn = $("btn-load-inv");
+            btn.disabled = busy;
+            btn.textContent = busy ? "⏳ Загружаем..." : "Проверить профиль";
+        }
+
+        function hideResult() {
+            result = null;
+            $("result-section").hidden = true;
+            $("inv-tbody").innerHTML = "";
+        }
+
+        function setCur(cur) {
             currentCur = cur;
-            document.querySelectorAll(".c-btn").forEach(b => b.classList.remove("active"));
-            btn.classList.add("active");
-            renderTable();
+            document.querySelectorAll(".c-btn[data-cur]").forEach(b => b.classList.toggle("active", b.dataset.cur === cur));
+            if (result) renderResultView();
         }
 
-        function renderTable() {
-            const tb = document.getElementById("inv-tbody");
-            let gross = 0, totalQty = 0;
-            tb.innerHTML = items.map((it, idx) => {
-                const sub = (parseFloat(it.qty) || 0) * (parseFloat(it.price) || 0);
-                gross += sub;
-                totalQty += (parseInt(it.qty) || 0);
+        function pickGame(app) {
+            if (app === currentApp) return;
+            currentApp = app;
+            document.querySelectorAll(".g-tab").forEach(b => b.classList.toggle("active", Number(b.dataset.app) === app));
+            if (!lastSteamId) return;
+            const my = ++lookupSeq;
+            setBusy(true);
+            hideResult();
+            setStatus("⏳ Загружаем инвентарь " + GAME_LABEL[app] + " через телефон...", "");
+            (async () => {
+                try { await showInventoryFor(lastSteamId, app, my); }
+                finally { if (my === lookupSeq) setBusy(false); }
+            })();
+        }
+
+        function renderProfile(p) {
+            const invLink = "https://steamcommunity.com/profiles/" + encodeURIComponent(p.steamid64) + "/inventory/";
+            const profLink = "https://steamcommunity.com/profiles/" + encodeURIComponent(p.steamid64) + "/";
+            const avatar = p.avatar ? '<img src="' + esc(p.avatar) + '" alt="" onerror="this.style.display=\'none\'">' : "";
+            const vac = p.vac_banned
+                ? '<span class="vac-ban">🚫 VAC BAN</span>'
+                : '<span class="vac-ok">✅ VAC: чисто</span>';
+            $("profile-box").innerHTML =
+                '<div class="profile-card">' + avatar +
+                '<div style="flex:1; min-width:210px;">' +
+                    '<div class="p-name">' + esc(p.name || "Игрок Steam") + " " + vac + '</div>' +
+                    '<div class="p-meta"><span>SteamID64: ' + esc(p.steamid64) + '</span>' +
+                        (p.account_id ? '<span>Friend ID: ' + esc(p.account_id) + '</span>' : '') +
+                        '<a href="' + profLink + '" target="_blank" rel="noopener">профиль ↗</a>' +
+                        '<a href="' + invLink + '" target="_blank" rel="noopener">инвентарь в Steam ↗</a>' +
+                    '</div>' +
+                '</div></div>';
+        }
+
+        function renderResultView() {
+            if (!result) return;
+            const d = result;
+            const items = Array.isArray(d.items) ? d.items : [];
+            const total = Number(d.total || 0);
+            const shown = items.length;
+            const count = Number(d.count != null ? d.count : shown);
+            const valued = Number(d.valued || 0);
+            const marketable = d.marketable_count != null ? Number(d.marketable_count) : null;
+
+            $("total-value").textContent = fmtMoney(total);
+            $("total-usd-sub").textContent = currentCur === "USD" ? "" : "≈ $" + total.toFixed(2);
+            let meta = "Позиций: " + count + " • оценено: " + valued;
+            if (marketable !== null) meta += " • продаётся на ТП: " + marketable;
+            if (d.market_updated) meta += " • цены Skinport: " + new Date(d.market_updated).toLocaleString("ru-RU");
+            $("total-meta").textContent = meta;
+
+            const notes = [];
+            if (d.viaApi) {
+                notes.push("Dota 2 получена через официальный Steam API: показано " + shown +
+                    (d.total_game_items ? " из " + d.total_game_items : "") +
+                    " предметов (только распознанные продаваемые). Инвентарь Steam мог ответить 429 — это запасной путь.");
+            }
+            if (d.limited) notes.push("Steam ограничил запросы цен — часть стоимости не учтена. Попробуй позже.");
+            if (items.some(it => it.marketable === false)) {
+                notes.push("Есть предметы, которые нельзя продать на Торговой площадке: они показаны с ценой «—» и не входят в сумму.");
+            }
+            if (d.source === "pc") notes.push("Ответ получен через ПК-агент — телефонный агент не смог (например, лимит Steam).");
+            const nb = $("result-notice");
+            if (notes.length) { nb.hidden = false; nb.innerHTML = notes.map(s => "<div>⚠️ " + esc(s) + "</div>").join(""); }
+            else { nb.hidden = true; nb.innerHTML = ""; }
+
+            $("inv-tbody").innerHTML = items.map(it => {
+                const name = esc(it.name || "Без названия");
+                const qty = Math.max(0, parseInt(it.qty, 10) || 0);
+                const price = Number(it.price) || 0;
+                const sum = Number(it.total != null ? it.total : qty * price) || 0;
+                const icon = it.icon
+                    ? '<img src="' + esc(it.icon) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
+                    : "";
+                let tag = "";
+                if (it.marketable === false) tag = '<span class="tag tag-off">не продаётся</span>';
+                else if (!(price > 0)) tag = '<span class="tag tag-noprice">нет цены</span>';
                 return '<tr>' +
-                    '<td style="font-weight:600;color:#fff;">' + esc(it.name) + '</td>' +
-                    '<td><input type="number" min="1" value="' + esc(it.qty) + '" onchange="updRow(' + idx + ',\'qty\',this.value)"></td>' +
-                    '<td><input type="number" min="0" step="0.01" value="' + Number(it.price).toFixed(2) + '" onchange="updRow(' + idx + ',\'price\',this.value)"></td>' +
-                    '<td style="font-family:monospace;font-weight:700;color:var(--accent);">' + fmtMoney(sub) + '</td>' +
-                    '<td><button type="button" class="c-btn" style="color:var(--red);" onclick="delRow(' + idx + ')">✕</button></td>' +
+                    '<td><div class="item-cell">' + icon + '<span class="item-name">' + name + tag + '</span></div></td>' +
+                    '<td class="num">' + qty + '</td>' +
+                    '<td class="num">' + (price > 0 ? fmtMoney(price) : '—') + '</td>' +
+                    '<td class="num sum">' + (sum > 0 ? fmtMoney(sum) : '—') + '</td>' +
                 '</tr>';
             }).join("");
 
-            document.getElementById("inv-count-lbl").textContent = "Уникальных позиций: " + items.length + " • Всего предметов: " + totalQty;
-            document.getElementById("out-gross").textContent = fmtMoney(gross);
-            document.getElementById("out-steam").textContent = fmtMoney(gross * 0.8696);
-            document.getElementById("out-cash").textContent = fmtMoney(gross * 0.68);
+            const src = d.source === "pc" ? "ПК-агент (страховка)" : "телефон";
+            $("result-foot").textContent = "Источник инвентаря: " + src +
+                ". Рыночная оценка — ориентир по минимальным ценам Skinport для продаваемых предметов; " +
+                "она не учитывает комиссии площадок, ликвидность и возможные ограничения на вывод. Не является публичной офертой.";
         }
 
-        function updRow(idx, field, val) {
-            items[idx][field] = field === "qty" ? Math.max(1, parseInt(val) || 1) : Math.max(0, parseFloat(val) || 0);
-            renderTable();
-        }
-
-        function delRow(idx) {
-            items.splice(idx, 1);
-            renderTable();
-        }
-
-        function pickSearchedItem(name, price) {
-            const existing = items.find(x => x.name === name);
-            if (existing) {
-                existing.qty += 1;
-            } else {
-                items.push({ name, qty: 1, price: Number(price) || 0 });
+        function renderResult(d) {
+            if (!d || d.ok === false) {
+                hideResult();
+                setStatus("⚠️ " + esc((d && d.error) || "Не удалось получить инвентарь."), "err");
+                return;
             }
-            document.getElementById("add-item-name").value = "";
-            document.getElementById("live-search-box").innerHTML = "";
-            renderTable();
+            if (!Array.isArray(d.items) || !d.items.length) {
+                hideResult();
+                setStatus("📭 В выбранной игре у этого аккаунта нет предметов (или инвентарь скрыт).", "warn");
+                return;
+            }
+            result = d;
+            $("result-section").hidden = false;
+            renderResultView();
+            setStatus("✅ Инвентарь загружен. Показаны все найденные позиции.", "ok");
         }
 
-        async function searchMarket(q) {
-            const box = document.getElementById("live-search-box");
-            box.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">⏳ Ищем...</span>';
+        async function showInventoryFor(steamid, appid, my) {
+            let d;
             try {
-                // FIX: /api/market-catalog заблокирован Steam с Cloudflare — используем рабочий /api/steam-search (каталог + живые цены).
-                const r = await fetch(API_BASE + "/api/steam-search?appid=" + currentApp + "&q=" + encodeURIComponent(q));
-                const d = await r.json();
-                if (!d || !d.ok || !Array.isArray(d.items) || !d.items.length) {
-                    box.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">' + esc((d && d.error) || "Совпадений не найдено — введите название на английском или добавьте цену вручную.") + '</span>';
+                d = await fetchJSON(API_BASE + "/api/inventory-request", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ steamid: steamid, appid: String(appid) })
+                }, 15000);
+            } catch (e) {
+                if (my === lookupSeq) setStatus("⚠️ Не удалось связаться с API: " + esc(e.message), "err");
+                return;
+            }
+            if (my !== lookupSeq) return;
+            if (!d || d.ok === false) {
+                if (my === lookupSeq) setStatus("⚠️ " + esc((d && d.error) || "Не удалось поставить задачу."), "err");
+                return;
+            }
+            if (d.cached && d.data) {
+                renderResult(d.data);
+                return;
+            }
+            if (!d.jobId) {
+                if (my === lookupSeq) setStatus("⚠️ Сервер не вернул номер задачи.", "err");
+                return;
+            }
+
+            setStatus("⏳ Задача отправлена. Ждём, пока телефонный агент возьмёт её из очереди...", "");
+            for (let i = 0; i < POLL_TRIES; i++) {
+                await sleep(POLL_MS);
+                if (my !== lookupSeq) return;
+                let s;
+                try {
+                    s = await fetchJSON(API_BASE + "/api/inventory-status?id=" + encodeURIComponent(d.jobId), {}, 15000);
+                } catch (e) {
+                    if (my === lookupSeq) setStatus("⏳ Телефон обрабатывает инвентарь… ждём ответа (" + Math.round((i + 1) * POLL_MS / 1000) + " с).", "");
+                    continue;
+                }
+                if (my !== lookupSeq) return;
+                if (s && s.ok && s.status === "done") {
+                    renderResult(s.data);
                     return;
                 }
-                box.innerHTML = d.items.slice(0, 10).map(it => {
-                    const price = it.price != null ? it.price : (it.steam_usd != null ? it.steam_usd : 0);
-                    const icon = it.icon ? '<img src="' + esc(it.icon) + '" alt="">' : '';
-                    return '<button type="button" class="sr-chip" data-name="' + esc(it.name) + '" data-price="' + Number(price).toFixed(2) + '">' +
-                        icon +
-                        '<span>+ ' + esc(it.name) + '</span>' +
-                        '<b style="color:var(--green);">$' + Number(price).toFixed(2) + '</b>' +
-                    '</button>';
-                }).join("");
+                if (s && (s.status === "expired" || s.ok === false)) {
+                    if (my === lookupSeq) setStatus("⚠️ " + esc(s.error || "Задача истекла. Проверь, что телефон включён и работает агент."), "err");
+                    return;
+                }
+                const who = s && s.takenBy === "pc" ? "ПК-агент (страховка)" : (s && s.takenBy === "phone" ? "телефон" : "");
+                const secs = Math.round((i + 1) * POLL_MS / 1000);
+                if (my === lookupSeq) setStatus("⏳ " + (who ? "Обрабатывает " + who : "Ждём, пока телефон возьмёт задачу") + "… " + secs + " с.", "");
+            }
+            if (my === lookupSeq) setStatus("⚠️ Не дождались ответа за 2 минуты. Проверь, что Redmi Note 5 включён и агент работает.", "err");
+        }
+
+        async function checkProfile() {
+            const q = $("inv-steam-q").value.trim();
+            if (!q) {
+                setStatus("⚠️ Введи SteamID64, ссылку на профиль или ник.", "warn");
+                return;
+            }
+            const my = ++lookupSeq;
+            setBusy(true);
+            lastSteamId = null;
+            profile = null;
+            $("profile-box").innerHTML = "";
+            hideResult();
+            setStatus("⏳ Ищем профиль Steam...", "");
+            try {
+                const p = await fetchJSON(API_BASE + "/api/steam-player?id=" + encodeURIComponent(q), {}, 15000);
+                if (my !== lookupSeq) return;
+                if (!p || !p.ok) {
+                    if (my === lookupSeq) setStatus("⚠️ " + esc((p && p.error) || "Профиль не найден. Проверь ссылку или ник."), "err");
+                    return;
+                }
+                lastSteamId = p.steamid64;
+                profile = p;
+                renderProfile(p);
+                await showInventoryFor(p.steamid64, currentApp, my);
             } catch (e) {
-                // FIX: ошибка больше не прячется молча — показываем пользователю.
-                box.innerHTML = '<span style="font-size:12px;color:var(--red);">⚠️ Не удалось загрузить поиск (' + esc(e.message || "ошибка соединения") + '). Добавьте предмет вручную ниже.</span>';
+                if (my === lookupSeq) setStatus("⚠️ Ошибка связи с API: " + esc(e.message), "err");
+            } finally {
+                if (my === lookupSeq) setBusy(false);
             }
         }
 
         async function initRates() {
             try {
-                const res = await fetch(API_BASE + "/api/prices");
-                const data = await res.json();
-                if (data && data.rates) Object.assign(rates, data.rates);
-                renderTable();
+                const d = await fetchJSON(API_BASE + "/api/prices", {}, 10000);
+                if (d && d.rates) {
+                    ["BYN", "RUB", "KZT"].forEach(k => { if (Number(d.rates[k]) > 0) rates[k] = Number(d.rates[k]); });
+                    ratesLive = true;
+                    if (result) renderResultView();
+                }
             } catch (e) {}
         }
 
-        async function checkProfile() {
-            const q = document.getElementById("inv-steam-q").value.trim();
-            const st = document.getElementById("inv-status");
-            if (!q) return;
-            st.innerHTML = '<div class="owner-banner">⏳ Проверяем профиль Steam...</div>';
-            try {
-                const pRes = await fetch(API_BASE + "/api/steam-player?id=" + encodeURIComponent(q));
-                const pData = await pRes.json();
-                if (!pData.ok) {
-                    st.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ ' + esc(pData.error || "Профиль не найден") + '</div>';
-                    return;
-                }
-                const profLink = ["https:/", "steamcommunity.com", "profiles", pData.steamid64, "inventory/"].join("/");
-                st.innerHTML = '<div class="owner-banner">' +
-                    '<img src="' + esc(pData.avatar || "") + '" alt="" style="width:44px;height:44px;border-radius:8px;">' +
-                    '<div style="flex:1;min-width:180px;"><b style="color:#fff;">' + esc(pData.name) + '</b>' +
-                    '<div style="font-size:12px;color:var(--text-muted);">SteamID64: ' + esc(pData.steamid64) + ' • ' + (pData.vac_banned ? '🚫 VAC BAN' : '✅ VAC: Чисто') + ' • <a href="' + esc(profLink) + '" target="_blank" style="color:var(--accent);">Открыть инвентарь в Steam ↗</a></div></div>' +
-                '</div>';
-                // Запрашиваем оценку инвентаря у домашнего ноутбука.
-                lastSteamId = pData.steamid64;
-                requestInventory(pData.steamid64, currentApp);
-            } catch (e) {
-                st.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ Ошибка связи с сервером API</div>';
-            }
-        }
-
-        // Ставим задачу на оценку инвентаря (pull-модель: ноутбук сам её подберёт).
-        async function requestInventory(steamid, appid) {
-            const box = document.getElementById("auto-inv");
-            box.innerHTML = '<div class="owner-banner">💰 Запрашиваем оценку инвентаря... (ноутбук обработает через несколько секунд)</div>';
-            try {
-                const r = await fetch(API_BASE + "/api/inventory-request", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ steamid, appid })
-                });
-                const d = await r.json();
-                if (!d.ok || !d.jobId) {
-                    box.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ ' + esc(d.error || "Не удалось поставить задачу") + '</div>';
-                    return;
-                }
-                pollInventory(d.jobId, box);
-            } catch (e) {
-                box.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ Ошибка связи с сервером</div>';
-            }
-        }
-
-        // Опрашиваем статус задачи, пока ноутбук её не обработает.
-        async function pollInventory(jobId, box) {
-            for (let i = 0; i < 40; i++) {
-                await new Promise(r => setTimeout(r, 3000));
-                try {
-                    const r = await fetch(API_BASE + "/api/inventory-status?id=" + encodeURIComponent(jobId));
-                    const d = await r.json();
-                    if (d.ok && d.status === "done") { renderInventory(d.data, box); return; }
-                    if (d.status === "expired") {
-                        box.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ ' + esc(d.error || "Задача истекла. Проверь, что ноутбук включён и запущен.") + '</div>';
-                        return;
-                    }
-                    box.innerHTML = '<div class="owner-banner">⏳ Обрабатываем инвентарь... (если ноутбук выключен — это не сработает)</div>';
-                } catch (e) {}
-            }
-            box.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ Превышено время ожидания. Ноутбук включён?</div>';
-        }
-
-        function renderInventory(data, box) {
-            if (!data || data.ok === false) {
-                box.innerHTML = '<div class="owner-banner" style="border-color:var(--red);">⚠️ ' + esc((data && data.error) || "Ошибка оценки") + '</div>';
-                return;
-            }
-            if (data.empty || (parseInt(data.count) || 0) === 0) {
-                box.innerHTML = '<div class="owner-banner" style="border-color:var(--gold);">📭 В выбранной игре инвентарь пуст или закрыт. Переключи вкладку игры выше (CS2 / Dota 2 / TF2).</div>';
-                return;
-            }
-            const limited = data.limited || ((parseInt(data.valued) || 0) === 0 && (parseInt(data.count) || 0) > 0);
-            const rows = (data.items || []).map(it => {
-                const icon = it.icon ? '<img src="' + esc(it.icon) + '" style="width:22px;height:22px;object-fit:cover;border-radius:3px;">' : '';
-                const hasPrice = Number(it.price) > 0;
-                return '<tr>' +
-                    '<td>' + icon + ' <span style="color:#fff;">' + esc(it.name) + '</span></td>' +
-                    '<td>' + (parseInt(it.qty) || 0) + '</td>' +
-                    '<td style="font-family:monospace;">' + (hasPrice ? '$' + Number(it.price).toFixed(2) : '—') + '</td>' +
-                    '<td style="font-family:monospace;color:var(--green);">' + (hasPrice ? '$' + Number(it.total).toFixed(2) : '—') + '</td>' +
-                '</tr>';
-            }).join("");
-            box.innerHTML =
-                '<div class="owner-banner" style="align-items:flex-start;flex-direction:column;">' +
-                '<div style="font-size:18px;font-weight:800;color:var(--green);">💰 Оценка инвентаря: $' + Number(data.total || 0).toFixed(2) + '</div>' +
-                '<div style="font-size:12px;color:var(--text-muted);">Учтено предметов с ценой: ' + (data.valued || 0) + ' из ' + (data.count || 0) + '</div>' +
-                (limited ? '<div style="font-size:12px;color:var(--gold);margin-top:6px;">⚠️ Steam временно ограничил запросы — часть цен не получена. Попробуй чуть позже.</div>' : '') +
-                '</div>' +
-                '<div style="overflow-x:auto;margin-top:10px;">' +
-                '<table class="inv-table"><thead><tr><th>Предмет</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-                '</div>';
-        }
-
-        window.onload = function() {
-            let tmr = null;
-            document.getElementById("add-item-name").addEventListener("input", (e) => {
-                const val = e.target.value.trim();
-                clearTimeout(tmr);
-                if (val.length < 2) {
-                    document.getElementById("live-search-box").innerHTML = "";
-                    return;
-                }
-                tmr = setTimeout(() => searchMarket(val), 350);
+        window.addEventListener("DOMContentLoaded", () => {
+            document.querySelectorAll(".g-tab").forEach(b => b.addEventListener("click", () => pickGame(Number(b.dataset.app))));
+            document.querySelectorAll(".c-btn[data-cur]").forEach(b => b.addEventListener("click", () => setCur(b.dataset.cur)));
+            $("btn-load-inv").addEventListener("click", checkProfile);
+            $("inv-steam-q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); checkProfile(); } });
+            $("inv-steam-q").addEventListener("input", () => {
+                clearTimeout(autoTimer);
+                const val = $("inv-steam-q").value.trim();
+                const looksLikeId = /^\d{17}$/.test(val) || /\/profiles\/\d{17}(?:[/?#]|$)/.test(val);
+                if (!looksLikeId || val === lastAuto) return;
+                autoTimer = setTimeout(() => { lastAuto = val; if (!busy) checkProfile(); }, 500);
             });
-
-            // FIX: делегирование кликов по результатам поиска (без inline onclick).
-            document.getElementById("live-search-box").addEventListener("click", (e) => {
-                const chip = e.target.closest(".sr-chip");
-                if (!chip) return;
-                pickSearchedItem(chip.dataset.name, parseFloat(chip.dataset.price));
-            });
-
-            document.getElementById("btn-add-row").onclick = () => {
-                const name = document.getElementById("add-item-name").value.trim();
-                const qty = Math.max(1, parseInt(document.getElementById("add-item-qty").value) || 1);
-                const price = Math.max(0, parseFloat(document.getElementById("add-item-price").value) || 0);
-                if (!name) return;
-                items.push({ name, qty, price });
-                document.getElementById("add-item-name").value = "";
-                document.getElementById("add-item-price").value = "0";
-                document.getElementById("live-search-box").innerHTML = "";
-                renderTable();
-            };
-            document.getElementById("btn-clear-inv").onclick = () => { items = []; renderTable(); };
-            document.getElementById("btn-load-inv").onclick = checkProfile;
-            document.getElementById("inv-steam-q").onkeydown = (e) => { if (e.key === "Enter") checkProfile(); };
-            renderTable();
+            setCur("USD");
             initRates();
-        };
+        });
     </script>
     <script src="nav.js"></script>
 </body>

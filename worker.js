@@ -1267,15 +1267,39 @@ export default {
     if (path === "/api/inventory-request" && request.method === "POST") {
       try {
         const body = await request.json();
-        const steamid = (body.steamid || "").trim();
-        const appid = (body.appid || "730").trim();
+        const steamid = String(body.steamid || "").trim();
+        const appid = String(body.appid || "730").trim();
         if (!/^\d{17}$/.test(steamid)) return jsonResponse({ ok: false, error: "Укажите SteamID64 (17 цифр). Профиль должен быть открытым." }, 400);
+        if (!["730", "570", "440"].includes(appid)) return jsonResponse({ ok: false, error: "Неизвестная игра" }, 400);
         if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
-        const jobId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+        // Простая защита от флуда: не больше 20 заявок с одного IP в минуту.
+        try {
+          const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+          const rlKey = "inv_rl:" + ip + ":" + Math.floor(Date.now() / 60000);
+          const used = parseInt(await env.VALVEHUB_DB.get(rlKey), 10) || 0;
+          if (used >= 20) return jsonResponse({ ok: false, error: "Слишком много запросов. Попробуй через минуту." }, 429);
+          await env.VALVEHUB_DB.put(rlKey, String(used + 1), { expirationTtl: 120 });
+        } catch (e) {}
+
+        // Свежий готовый результат (10 минут) отдаём мгновенно, без новой задачи телефону.
+        const cacheKey = "inv_cache_v2:" + steamid + ":" + appid;
+        try {
+          const cached = await env.VALVEHUB_DB.get(cacheKey, { type: "json" });
+          if (cached && cached.data && Date.now() - (cached.ts || 0) < 10 * 60 * 1000) {
+            return jsonResponse({ ok: true, cached: true, data: cached.data });
+          }
+        } catch (e) {}
+
         const queue = await readQueue(env);
-        queue.push({ jobId, steamid, appid, ts: Date.now() });
-        // Храним не более 50 задач, чтобы очередь не раздувалась.
-        await env.VALVEHUB_DB.put("inventory_queue", JSON.stringify(queue.slice(-50)));
+        const active = queue.filter(j => j && Date.now() - (j.ts || 0) < 5 * 60 * 1000);
+        const existing = active.find(j => j.steamid === steamid && j.appid === appid);
+        if (existing) return jsonResponse({ ok: true, jobId: existing.jobId, pending: true });
+
+        const jobId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        active.push({ jobId, type: "inventory", steamid, appid, ts: Date.now() });
+        // Храним не более 50 активных задач, чтобы очередь не раздувалась.
+        await env.VALVEHUB_DB.put("inventory_queue", JSON.stringify(active.slice(-50)));
         return jsonResponse({ ok: true, jobId });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Ошибка запроса" }, 400);
@@ -1490,6 +1514,7 @@ export default {
           job.phoneError = String(result.error || "Ошибка на телефоне").slice(0, 200);
           job.takenBy = null;
           job.takenAt = 0;
+          job.ts = Date.now();
           await env.VALVEHUB_DB.put("inventory_queue", JSON.stringify(queue));
           return jsonResponse({ ok: true, requeued: true });
         }
@@ -1505,6 +1530,17 @@ export default {
           if (job && job.phoneError) result.phoneError = job.phoneError;
         } else {
           result.source = "phone";
+        }
+        // Кэшируем успешный результат по steamid+appid: повторный ввод того же ID
+        // в течение 10 минут отдаётся сразу, без нового похода в Steam.
+        if (job && job.steamid && job.appid && result.ok === true) {
+          try {
+            await env.VALVEHUB_DB.put(
+              `inv_cache_v2:${job.steamid}:${job.appid}`,
+              JSON.stringify({ ts: Date.now(), data: result }),
+              { expirationTtl: 900 }
+            );
+          } catch (e) {}
         }
         await env.VALVEHUB_DB.put(`result:${jobId}`, JSON.stringify(result), { expirationTtl: 900 });
         const nextQueue = queue.filter(j => j.jobId !== jobId);
