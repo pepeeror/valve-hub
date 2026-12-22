@@ -504,6 +504,20 @@
             });
             setCur("USD");
             initRates();
+            // Ссылки с главной и Dota PRO-сканера передают готовый SteamID64: ?id=...
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const preId = (params.get("id") || params.get("steamid") || "").trim();
+                if (preId) {
+                    $("inv-steam-q").value = preId;
+                    const preApp = params.get("app");
+                    if (preApp && GAME_LABEL[preApp] && preApp !== String(currentApp)) {
+                        currentApp = preApp;
+                        document.querySelectorAll(".g-tab").forEach(b => b.classList.toggle("active", b.dataset.app === preApp));
+                    }
+                    checkProfile();
+                }
+            } catch (e) {}
         });
     </script>
     <script src="nav.js"></script>
