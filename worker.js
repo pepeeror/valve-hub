@@ -572,6 +572,29 @@ async function runWatchAlerts(env) {
   }
 }
 
+// Ежедневный снапшот цен каталога для истории (1 запись в KV на день).
+async function runPriceHistorySnapshot(env) {
+  if (!env.VALVEHUB_DB) return;
+  try {
+    const day = dayKey(new Date());
+    const last = await env.VALVEHUB_DB.get("ph:last");
+    if (last === day) return;
+    const meta = await loadPricesMeta(env);
+    const market = await loadMarket(env);
+    const steam = (meta && meta.prices) || {};
+    const items = {};
+    for (const c of CATALOG) {
+      const s = Number(steam[c.name] || 0);
+      const m = marketFor(market, c.name);
+      if (s || m) items[c.name] = { s: s || null, m: m ? m.usd : null };
+    }
+    if (Object.keys(items).length) {
+      await env.VALVEHUB_DB.put("ph:" + day, JSON.stringify({ day, ts: Date.now(), items }));
+    }
+    await env.VALVEHUB_DB.put("ph:last", day);
+  } catch (e) {}
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
@@ -1006,6 +1029,12 @@ export default {
           await env.VALVEHUB_DB.delete(`pro_key:${key}`);
           return jsonResponse({ ok: true });
         }
+        if (body.action === "snapshot_history" && env.VALVEHUB_DB) {
+          await runPriceHistorySnapshot(env);
+          const day = dayKey(new Date());
+          const rec = await env.VALVEHUB_DB.get("ph:" + day, { type: "json" });
+          return jsonResponse({ ok: true, day, items: rec && rec.items ? Object.keys(rec.items).length : 0 });
+        }
         if (body.action === "get_stats" && env.VALVEHUB_DB) {
           const days = Math.min(90, Math.max(7, parseInt(body.days, 10) || 30));
           const now = new Date();
@@ -1123,6 +1152,27 @@ export default {
         } catch (e) {
           return jsonResponse({ ok: false, error: "Ошибка запроса" }, 400);
         }
+      }
+    }
+
+    // История цен каталога (дневные снапшоты).
+    if (path === "/api/price-history" && request.method === "GET") {
+      if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+      const name = (url.searchParams.get("name") || "").trim();
+      const days = Math.min(90, Math.max(1, parseInt(url.searchParams.get("days"), 10) || 30));
+      if (!name) return jsonResponse({ ok: false, error: "Нет названия предмета" }, 400);
+      try {
+        const list = await env.VALVEHUB_DB.list({ prefix: "ph:", limit: 1000 });
+        const keys = list.keys.map(k => k.name).filter(k => /^ph:\d{4}-\d{2}-\d{2}$/.test(k)).sort().slice(-days);
+        const points = [];
+        for (const k of keys) {
+          const rec = await env.VALVEHUB_DB.get(k, { type: "json" });
+          const it = rec && rec.items && rec.items[name];
+          if (it) points.push({ date: k.slice(3), steam: it.s || null, market: it.m || null });
+        }
+        return jsonResponse({ ok: true, name, days: points.length, points });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Ошибка истории цен" }, 500);
       }
     }
 
@@ -1325,5 +1375,6 @@ export default {
   // Cron Trigger: проверка watchlist и отправка алертов в Telegram.
   async scheduled(event, env, ctx) {
     try { await runWatchAlerts(env); } catch (e) {}
+    try { await runPriceHistorySnapshot(env); } catch (e) {}
   }
 };
