@@ -173,12 +173,13 @@ function marketFor(market, name) {
   return { usd: +usd.toFixed(2), qty: Number(m.qty) || 0, src: (m && m.src) || null };
 }
 
-// Проверяет секрет ноутбука: либо отдельный LAPTOP_SECRET, либо ADMIN_SECRET.
+// Проверяет секрет агента. Если задан LAPTOP_SECRET — принимается ТОЛЬКО он.
+// ADMIN_SECRET для агентских эндпоинтов годится лишь как запасной вариант,
+// пока LAPTOP_SECRET ещё не настроен (совместимость при раскатке).
 function validSecret(env, s) {
   if (!s) return false;
-  if (env.LAPTOP_SECRET && s === env.LAPTOP_SECRET) return true;
-  if (env.ADMIN_SECRET && s === env.ADMIN_SECRET) return true;
-  return false;
+  if (env.LAPTOP_SECRET) return s === env.LAPTOP_SECRET;
+  return !!(env.ADMIN_SECRET && s === env.ADMIN_SECRET);
 }
 
 // Дополняет найденную цену расчётными полями (как у каталога).
@@ -243,6 +244,203 @@ function buildSteamXmlUrl(rawInput) {
     return `https://${HOST}/profiles/${steam64}/?xml=1`;
   }
   return `https://${HOST}/id/${encodeURIComponent(clean)}/?xml=1`;
+}
+
+// ============================================================
+// TELEGRAM-БОТ + watchlist-алерты
+// env: TG_BOT_TOKEN, TG_ADMIN_CHAT_ID, TG_WEBHOOK_SECRET
+// ============================================================
+function tgEsc(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+const TG_MAIN_KB = {
+  inline_keyboard: [
+    [{ text: "🔑 Купить PRO", callback_data: "buy" }],
+    [{ text: "📋 Мои ключи", callback_data: "mykeys" }, { text: "🔔 Алерты", callback_data: "alerts" }],
+    [{ text: "❓ Помощь", callback_data: "help" }]
+  ]
+};
+
+const TG_HELP =
+  "👋 <b>VALVE HUB</b> — бот-помощник.\n\n" +
+  "🔑 /buy — заявка на PRO-ключ (оплата через администратора)\n" +
+  "📋 /mykeys — мои ключи\n" +
+  "🔔 /watch &lt;название&gt; &lt;цена&gt; — следить за ценой Steam\n" +
+  "   напр.: <code>/watch AWP | Atheris (Field-Tested) 5</code>\n" +
+  "📋 /watchlist — мои алерты\n" +
+  "❌ /unwatch &lt;название&gt; — убрать алерт\n\n" +
+  "Алерт сработает, когда цена Steam станет ≤ указанной.";
+
+async function tgApi(env, method, params) {
+  if (!env.TG_BOT_TOKEN) return null;
+  try {
+    const r = await fetch("https://api.telegram.org/bot" + env.TG_BOT_TOKEN + "/" + method, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(params || {})
+    });
+    return await r.json();
+  } catch (e) { return null; }
+}
+
+async function tgSend(env, chatId, text, reply_markup) {
+  const p = { chat_id: chatId, text: text, parse_mode: "HTML", disable_web_page_preview: true };
+  if (reply_markup) p.reply_markup = reply_markup;
+  return tgApi(env, "sendMessage", p);
+}
+
+function tgIsAdmin(env, chatId) {
+  return !!(env.TG_ADMIN_CHAT_ID && String(chatId) === String(env.TG_ADMIN_CHAT_ID));
+}
+
+async function tgNewOrder(env, chatId, from) {
+  const id = "O" + Math.random().toString(36).slice(2, 8).toUpperCase();
+  const rec = { id, chatId, username: (from && from.username) || "", first: (from && from.first_name) || "", plan: "PRO", status: "new", ts: Date.now() };
+  await env.VALVEHUB_DB.put("tg_order:" + id, JSON.stringify(rec));
+  await tgSend(env, chatId,
+    "🧾 Заявка <b>" + id + "</b> создана.\nТариф: PRO.\n\n" +
+    "Оплата подтверждается администратором. После подтверждения ключ придёт сюда.", TG_MAIN_KB);
+  if (env.TG_ADMIN_CHAT_ID) {
+    await tgSend(env, env.TG_ADMIN_CHAT_ID,
+      "🆕 Заявка <b>" + id + "</b> на PRO\nот @" + tgEsc(rec.username || "—") + " (chat " + chatId + ")\n\n" +
+      "Выдать ключ: /approve " + id + "\nОтклонить: /reject " + id);
+  }
+}
+
+async function tgApprove(env, orderId, adminChat) {
+  const rec = await env.VALVEHUB_DB.get("tg_order:" + orderId, { type: "json" });
+  if (!rec) return tgSend(env, adminChat, "Заявка " + orderId + " не найдена.");
+  if (rec.status === "approved") return tgSend(env, adminChat, "Уже выдан: " + (rec.key || ""));
+  const key = "VH-" + Math.random().toString(36).substring(2, 10).toUpperCase();
+  await env.VALVEHUB_DB.put("pro_key:" + key, JSON.stringify({ active: true, plan: rec.plan || "PRO", created: Date.now(), issuedBy: "telegram", tgUser: rec.chatId }));
+  rec.status = "approved"; rec.key = key; rec.approvedAt = Date.now();
+  await env.VALVEHUB_DB.put("tg_order:" + orderId, JSON.stringify(rec));
+  await env.VALVEHUB_DB.put("tg_key:" + rec.chatId + ":" + key, JSON.stringify({ key: key, created: Date.now() }));
+  await tgSend(env, rec.chatId, "✅ Оплата подтверждена!\n\nВаш PRO-ключ: <code>" + key + "</code>\n\nАктивируй его на сайте в PRO-разделе.");
+  return tgSend(env, adminChat, "✅ Ключ выдан: <code>" + key + "</code>");
+}
+
+async function tgShowMyKeys(env, chatId) {
+  const list = await env.VALVEHUB_DB.list({ prefix: "tg_key:" + chatId + ":", limit: 50 });
+  if (!list.keys.length) return tgSend(env, chatId, "Ключей пока нет. /buy — оформить заявку.", TG_MAIN_KB);
+  let out = "📋 <b>Мои PRO-ключи</b>\n\n";
+  for (const k of list.keys) {
+    const rec = await env.VALVEHUB_DB.get(k.name, { type: "json" });
+    if (rec && rec.key) out += "• <code>" + tgEsc(rec.key) + "</code>\n";
+  }
+  return tgSend(env, chatId, out);
+}
+
+async function tgShowAlerts(env, chatId) {
+  const list = await env.VALVEHUB_DB.list({ prefix: "watch:" + chatId + ":", limit: 100 });
+  if (!list.keys.length) return tgSend(env, chatId, "Алертов нет.\nДобавь: /watch AWP | Atheris (Field-Tested) 5");
+  const pm = await loadPricesMeta(env);
+  const prices = (pm && pm.prices) || {};
+  let out = "🔔 <b>Мои алерты (цена Steam ≤ цели)</b>\n\n";
+  for (const k of list.keys) {
+    const w = await env.VALVEHUB_DB.get(k.name, { type: "json" });
+    if (!w) continue;
+    const cur = Number(prices[w.name]);
+    out += "• " + tgEsc(w.name) + " — цель ≤ $" + w.target + (cur > 0 ? " (сейчас $" + cur.toFixed(2) + ")" : "") + "\n";
+  }
+  out += "\nУбрать: /unwatch &lt;название&gt;";
+  return tgSend(env, chatId, out);
+}
+
+async function tgWatch(env, chatId, rest) {
+  const i = rest.lastIndexOf(" ");
+  if (i < 2) return tgSend(env, chatId, "Формат: <code>/watch Название предмета 5.50</code>\nНапример: <code>/watch AWP | Atheris (Field-Tested) 5</code>");
+  const name = rest.slice(0, i).trim();
+  const target = parseFloat(rest.slice(i + 1).replace(",", "."));
+  if (!name || !(target > 0)) return tgSend(env, chatId, "Не понял цену. Пример: <code>/watch AWP | Atheris (Field-Tested) 5</code>");
+  const key = "watch:" + chatId + ":" + name.toLowerCase();
+  await env.VALVEHUB_DB.put(key, JSON.stringify({ chatId, name, target, created: Date.now(), lastAlert: 0 }));
+  const pm = await loadPricesMeta(env);
+  const cur = pm && pm.prices ? Number(pm.prices[name]) : NaN;
+  let msg = "✅ Алерт добавлен:\n<b>" + tgEsc(name) + "</b> — цель ≤ $" + target;
+  if (cur > 0) msg += "\nСейчас Steam: $" + cur.toFixed(2);
+  else msg += "\n(точное имя не найдено в каталоге — проверь написание)";
+  return tgSend(env, chatId, msg);
+}
+
+async function tgUnwatch(env, chatId, rest) {
+  const name = rest.trim();
+  if (!name) return tgSend(env, chatId, "Формат: <code>/unwatch AWP | Atheris (Field-Tested)</code>");
+  const key = "watch:" + chatId + ":" + name.toLowerCase();
+  const cur = await env.VALVEHUB_DB.get(key);
+  if (!cur) return tgSend(env, chatId, "Такого алерта нет. Список: /watchlist");
+  await env.VALVEHUB_DB.delete(key);
+  return tgSend(env, chatId, "❌ Алерт убран: " + tgEsc(name));
+}
+
+async function tgHandleUpdate(env, update) {
+  if (!env.TG_BOT_TOKEN || !env.VALVEHUB_DB) return;
+  if (update.callback_query) {
+    const cq = update.callback_query;
+    const chatId = cq.message && cq.message.chat && cq.message.chat.id;
+    if (!chatId) return;
+    await tgApi(env, "answerCallbackQuery", { callback_query_id: cq.id });
+    if (cq.data === "buy") return tgNewOrder(env, chatId, cq.from || {});
+    if (cq.data === "mykeys") return tgShowMyKeys(env, chatId);
+    if (cq.data === "alerts") return tgShowAlerts(env, chatId);
+    return tgSend(env, chatId, TG_HELP, TG_MAIN_KB);
+  }
+  const m = update.message;
+  if (!m || !m.chat || !m.text) return;
+  const chatId = m.chat.id;
+  const text = String(m.text).trim();
+  if (!text.startsWith("/")) return tgSend(env, chatId, "Я понимаю только команды. /help — список.", TG_MAIN_KB);
+  const sp = text.indexOf(" ");
+  const cmd = (sp === -1 ? text : text.slice(0, sp)).split("@")[0].toLowerCase();
+  const rest = sp === -1 ? "" : text.slice(sp + 1).trim();
+  if (cmd === "/start" || cmd === "/help") return tgSend(env, chatId, TG_HELP, TG_MAIN_KB);
+  if (cmd === "/buy" || cmd === "/order") return tgNewOrder(env, chatId, m.from || {});
+  if (cmd === "/mykeys") return tgShowMyKeys(env, chatId);
+  if (cmd === "/watchlist") return tgShowAlerts(env, chatId);
+  if (cmd === "/watch") return tgWatch(env, chatId, rest);
+  if (cmd === "/unwatch") return tgUnwatch(env, chatId, rest);
+  if (cmd === "/approve" || cmd === "/reject" || cmd === "/pending") {
+    if (!tgIsAdmin(env, chatId)) return tgSend(env, chatId, "⛔ Команда только для администратора.");
+    if (cmd === "/approve") return tgApprove(env, rest.trim().toUpperCase(), chatId);
+    if (cmd === "/reject") {
+      const rec = await env.VALVEHUB_DB.get("tg_order:" + rest.trim().toUpperCase(), { type: "json" });
+      if (rec) { rec.status = "rejected"; await env.VALVEHUB_DB.put("tg_order:" + rec.id, JSON.stringify(rec)); await tgSend(env, rec.chatId, "❌ Заявка " + rec.id + " отклонена."); }
+      return tgSend(env, chatId, rec ? "Отклонено." : "Не найдено.");
+    }
+    const list = await env.VALVEHUB_DB.list({ prefix: "tg_order:", limit: 100 });
+    let out = "📦 <b>Заявки</b>\n\n"; let n = 0;
+    for (const k of list.keys) {
+      const rec = await env.VALVEHUB_DB.get(k.name, { type: "json" });
+      if (!rec || rec.status !== "new") continue;
+      out += rec.id + " — @" + tgEsc(rec.username || "—") + " (chat " + rec.chatId + ")\n";
+      n++;
+    }
+    return tgSend(env, chatId, n ? out : "Новых заявок нет.");
+  }
+  return tgSend(env, chatId, "Неизвестная команда. /help — список.", TG_MAIN_KB);
+}
+
+// Cron (каждые 15 минут): проверяет watchlist и шлёт алерты в Telegram.
+async function runWatchAlerts(env) {
+  if (!env.TG_BOT_TOKEN || !env.VALVEHUB_DB) return;
+  const list = await env.VALVEHUB_DB.list({ prefix: "watch:", limit: 1000 });
+  if (!list.keys.length) return;
+  const pm = await loadPricesMeta(env);
+  const prices = (pm && pm.prices) || {};
+  for (const k of list.keys) {
+    const w = await env.VALVEHUB_DB.get(k.name, { type: "json" });
+    if (!w || !w.chatId || !(w.target > 0)) continue;
+    const p = Number(prices[w.name]);
+    if (!(p > 0)) continue;
+    const recent = w.lastAlert && (Date.now() - w.lastAlert < 6 * 3600 * 1000);
+    if (p <= w.target && !recent) {
+      const sent = await tgSend(env, w.chatId,
+        "🔔 <b>" + tgEsc(w.name) + "</b>\nЦена Steam: <b>$" + p.toFixed(2) + "</b> — цель ≤ $" + w.target + "\n\n/watchlist — все алерты");
+      if (sent && sent.ok) { w.lastAlert = Date.now(); w.lastPrice = p; await env.VALVEHUB_DB.put(k.name, JSON.stringify(w)); }
+    } else if (w.lastPrice !== p) {
+      w.lastPrice = p;
+      await env.VALVEHUB_DB.put(k.name, JSON.stringify(w));
+    }
+  }
 }
 
 export default {
@@ -830,8 +1028,12 @@ export default {
         if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
         const ts = Date.now();
         await env.VALVEHUB_DB.put("catalog_prices", JSON.stringify({ ts, prices }));
-        if (volumes && typeof volumes === "object") {
-          try { await env.VALVEHUB_DB.put("catalog_volumes", JSON.stringify({ ts, volumes })); } catch (e) {}
+        if (volumes && typeof volumes === "object" && Object.keys(volumes).length > 0) {
+          try {
+            const prevV = await env.VALVEHUB_DB.get("catalog_volumes", { type: "json" });
+            const merged = Object.assign({}, (prevV && prevV.volumes) || {}, volumes);
+            await env.VALVEHUB_DB.put("catalog_volumes", JSON.stringify({ ts, volumes: merged }));
+          } catch (e) {}
         }
         return jsonResponse({ ok: true, count: Object.keys(prices).length });
       } catch (e) {
@@ -851,11 +1053,13 @@ export default {
           return jsonResponse({ ok: false, error: "Нет цен" }, 400);
         }
         if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
-        await env.VALVEHUB_DB.put("catalog_market", JSON.stringify({
+        const marketRecord = {
           updated: data.updated || Date.now(),
           source: data.source || "skinport",
           prices: data.prices
-        }));
+        };
+        if (data.phases && typeof data.phases === "object") marketRecord.phases = data.phases;
+        await env.VALVEHUB_DB.put("catalog_market", JSON.stringify(marketRecord));
         return jsonResponse({ ok: true, count: Object.keys(data.prices).length });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Ошибка" }, 400);
@@ -869,27 +1073,49 @@ export default {
         const names = Array.isArray(body.names) ? body.names.slice(0, 500).map(n => String(n)) : [];
         const market = await loadMarket(env);
         const prices = {};
+        const phases = {};
         if (market) {
           for (const n of names) {
             const mm = marketFor(market, n);
             if (mm) prices[n] = mm;
+            if (market.phases && market.phases[n]) phases[n] = market.phases[n];
           }
         }
         return jsonResponse({
           ok: true,
           source: market ? (market.source || "skinport") : null,
           updated: market ? market.updated : null,
-          prices
+          prices,
+          phases
         });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Ошибка запроса" }, 400);
       }
     }
 
+    // 6. Telegram webhook (обновления от Telegram)
+    if (path === "/api/telegram/webhook" && request.method === "POST") {
+      if (env.TG_WEBHOOK_SECRET) {
+        const got = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
+        if (got !== env.TG_WEBHOOK_SECRET) return jsonResponse({ ok: false }, 403);
+      }
+      try { await tgHandleUpdate(env, await request.json()); } catch (e) {}
+      return jsonResponse({ ok: true });
+    }
+
+    if (path === "/api/telegram/info") {
+      return jsonResponse({ ok: true, connected: !!env.TG_BOT_TOKEN, username: env.TG_BOT_USERNAME || null });
+    }
+
     return jsonResponse({
       ok: true,
-      service: "VALVE HUB API v1.5",
+      service: "VALVE HUB API v1.6",
       endpoints: ["/api/dota-arcanas", "/api/prices", "/api/steam-search?q=...", "/api/steam-player?id=...", "/api/inventory?steamid=...&appid=730", "/api/verify-key", "/api/admin"]
     });
+  },
+
+  // Cron Trigger: проверка watchlist и отправка алертов в Telegram.
+  async scheduled(event, env, ctx) {
+    try { await runWatchAlerts(env); } catch (e) {}
   }
 };

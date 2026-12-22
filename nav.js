@@ -105,7 +105,8 @@ const NAV_ITEMS = [
   { href: "cs2-config.html", label: "CS2" },
   { href: "dota2-tools.html", label: "Dota 2" },
   { href: "tf2-converter.html", label: "TF2" },
-  { href: "inventory-value.html", label: "Инвентарь" }
+  { href: "inventory-value.html", label: "Инвентарь" },
+  { href: "watchlist.html", label: "Алерты" }
 ];
 
 function buildNav() {

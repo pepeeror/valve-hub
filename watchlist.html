@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Алерты цен в Telegram | VALVE HUB</title>
+    <meta name="description" content="Watchlist VALVE HUB: следи за ценой скинов Steam и получай уведомления в Telegram, когда цена станет ниже цели.">
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        .wl-card { background: var(--bg-card, #151b26); border: 1px solid var(--border, #263042); border-radius: 14px; padding: 18px; margin-bottom: 18px; }
+        .wl-card h2 { font-size: 18px; margin-bottom: 10px; }
+        .wl-code { background: #0c111a; border: 1px solid var(--border, #263042); border-radius: 8px; padding: 10px 12px; font-family: Consolas, monospace; font-size: 13px; color: #cfe3ff; overflow-x: auto; white-space: pre-wrap; }
+        .wl-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+        .wl-row .form-group { flex: 1 1 220px; margin: 0; }
+        .wl-out { margin-top: 10px; font-size: 13px; color: var(--text-muted, #94a3b8); }
+        #wg-info { margin-top: 8px; font-size: 14px; }
+        #wg-info a { color: var(--accent, #f59e0b); font-weight: 700; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="nav-container">
+            <a href="index.html" class="logo">VALVE<span>HUB</span></a>
+            <ul class="nav-links"></ul>
+        </div>
+    </header>
+
+    <main>
+        <div style="margin-bottom: 24px;">
+            <h1 style="font-size: 28px; margin-bottom: 10px;">🔔 Алерты цен в Telegram</h1>
+            <p style="color: var(--text-muted);">Бот пришлёт сообщение, когда цена Steam на выбранный предмет станет ниже твоей цели.</p>
+        </div>
+
+        <div class="wl-card">
+            <h2>Как подключить</h2>
+            <ol style="padding-left:22px; line-height:1.8;">
+                <li>Открой бота в Telegram и нажми «Старт».</li>
+                <li>Напиши ему команду вида <code>/watch AWP | Atheris (Field-Tested) 5</code>.</li>
+                <li>Когда цена Steam станет ≤ 5 $ — бот напишет тебе сам.</li>
+            </ol>
+            <div id="wg-info">Проверяю, подключён ли бот…</div>
+        </div>
+
+        <div class="wl-card">
+            <h2>Генератор команды</h2>
+            <div class="wl-row">
+                <div class="form-group">
+                    <label for="wg-name">Точное название предмета</label>
+                    <input type="text" id="wg-name" placeholder="AWP | Atheris (Field-Tested)">
+                </div>
+                <div class="form-group" style="flex:0 1 160px;">
+                    <label for="wg-target">Цель, $</label>
+                    <input type="number" id="wg-target" min="0.01" step="0.01" placeholder="5.50">
+                </div>
+                <button type="button" id="wg-gen" class="btn" style="width:auto;padding:10px 18px;">Скопировать команду</button>
+            </div>
+            <div class="wl-out" id="wg-out">Введи название из каталога (например, со страницы CS2/TF2/Dota) и цену.</div>
+            <div class="wl-code" id="wg-code" style="margin-top:10px;display:none;"></div>
+        </div>
+
+        <div class="wl-card">
+            <h2>Команды бота</h2>
+            <div class="wl-code">/watch &lt;название&gt; &lt;цена&gt;   добавить алерт (цена Steam ≤ цели)
+/watchlist                 мои алерты и текущие цены
+/unwatch &lt;название&gt;       убрать алерт
+/buy                       заявка на PRO-ключ
+/mykeys                    мои PRO-ключи
+/help                      помощь</div>
+            <p style="font-size:12px;color:var(--text-muted);margin-top:10px;">Алерты проверяются автоматически каждые 15 минут (cron воркера). Повторное уведомление по одному предмету — не чаще раза в 6 часов.</p>
+        </div>
+    </main>
+
+    <script>
+        (function () {
+            const API = "https://valvehub-api.pepeeror.workers.dev";
+            fetch(API + "/api/telegram/info").then(r => r.json()).then(d => {
+                const el = document.getElementById("wg-info");
+                if (d && d.connected) {
+                    if (d.username) el.innerHTML = 'Бот: <a href="https://t.me/' + encodeURIComponent(d.username) + '" target="_blank" rel="noopener">@' + d.username + '</a> — открой и нажми «Старт».';
+                    else el.textContent = "Бот подключён. Найди его в Telegram по названию VALVE HUB.";
+                } else {
+                    el.textContent = "Бот пока не подключён: нужен токен от @BotFather (это делает администратор).";
+                }
+            }).catch(() => { document.getElementById("wg-info").textContent = "Не удалось проверить статус бота."; });
+
+            document.getElementById("wg-gen").addEventListener("click", function () {
+                const name = document.getElementById("wg-name").value.trim();
+                const target = parseFloat(document.getElementById("wg-target").value);
+                const out = document.getElementById("wg-out");
+                const code = document.getElementById("wg-code");
+                if (!name || !(target > 0)) { out.textContent = "Введи название и цену больше нуля."; code.style.display = "none"; return; }
+                const cmd = "/watch " + name + " " + target;
+                code.textContent = cmd; code.style.display = "block";
+                let copied = false;
+                try { navigator.clipboard.writeText(cmd); copied = true; } catch (e) {}
+                out.textContent = copied ? "Команда скопирована — вставь её в чат с ботом." : "Скопируй команду выше и отправь боту.";
+            });
+        })();
+    </script>
+    <script src="nav.js"></script>
+</body>
+</html>

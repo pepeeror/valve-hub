@@ -121,6 +121,10 @@
                     <label for="tu-collection">Коллекция</label>
                     <select id="tu-collection"></select>
                 </div>
+                <div class="form-group">
+                    <label for="tu-col-search">Поиск коллекции</label>
+                    <input type="text" id="tu-col-search" placeholder="напр. Dust 2" autocomplete="off">
+                </div>
             </div>
 
             <div id="tu-skins" class="tu-skins"></div>
@@ -135,6 +139,11 @@
                     <label for="tu-cost">Стоимость входов, $ <span style="opacity:.6;">(авто — по минимальным ценам Skinport, можно править)</span></label>
                     <input type="number" id="tu-cost" min="0" step="0.01" placeholder="авто">
                 </div>
+                <div class="form-group" style="display:flex;align-items:flex-end;">
+                    <label for="tu-st" style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;color:var(--text-main);font-weight:400;">
+                        <input type="checkbox" id="tu-st" style="width:auto;margin:0;"> StatTrak™ контракт
+                    </label>
+                </div>
             </div>
 
             <button type="button" id="tu-calc" class="btn" style="width: auto; padding: 10px 18px;">Рассчитать контракт</button>
@@ -142,7 +151,9 @@
             <div id="tu-status" class="tu-status"></div>
             <div id="tu-result"></div>
             <div style="font-size: 11px; color: var(--text-muted); margin-top: 8px;">
-                Float исхода считается как: средний float входов × (max − min исхода) + min исхода. Для Covert-контракта: 5 обычных Covert → нож или перчатки из коллекции одного из входов (фазы Doppler не учитываются; StatTrak-контракты не поддерживаются). Данные коллекций: ByMykel/CSGO-API.
+                Float исхода считается по нормализованной шкале: float каждого входа переводится в (float − min)/(max − min), эти значения усредняются и переводятся в диапазон исхода: min + среднее × (max − min). Считаем, что float каждого входа равен указанному среднему.
+                Для Covert-контракта: 5 Covert → нож или перчатки из коллекции одного из входов. С галкой StatTrak™ — только оружие и только ножи (перчаток StatTrak не существует).
+                Для Doppler-предметов исход разбивается на фазы (Phase 1–4, Ruby, Sapphire, Black Pearl, Emerald): вероятность фаз считается равной, цена — минимальная цена Skinport для конкретной фазы. Реальное распределение фаз зависит от паттерна и может отличаться. Данные коллекций: ByMykel/CSGO-API.
             </div>
         </section>
 
@@ -556,6 +567,8 @@
                 rar.value = "2";
                 rar.addEventListener("change", tuOnRarity);
                 document.getElementById("tu-collection").addEventListener("change", tuRenderSkins);
+                document.getElementById("tu-col-search").addEventListener("input", tuOnRarity);
+                document.getElementById("tu-st").addEventListener("change", tuOnRarity);
                 document.getElementById("tu-skins").addEventListener("click", tuOnAddSkin);
                 document.getElementById("tu-picked").addEventListener("click", tuOnRemovePicked);
                 document.getElementById("tu-clear").addEventListener("click", () => {
@@ -572,16 +585,25 @@
             function tuRarity() { return parseInt(document.getElementById("tu-rarity").value, 10) || 0; }
             function tuIsCovert() { return tuRarity() === TU.rarities.length - 1; }
             function tuNeed() { return tuIsCovert() ? 5 : 10; }
+            function tuIsST() { const el = document.getElementById("tu-st"); return !!(el && el.checked); }
+            function tuIsKnifeName(n) { return String(n || "").charAt(0) === "★" && !/Gloves|Hand Wraps/i.test(n); }
 
             function tuOnRarity() {
                 tuPicked = {};
                 const r = tuRarity();
+                const q = (document.getElementById("tu-col-search").value || "").trim().toLowerCase();
                 const opts = [];
+                const stOn = tuIsST();
                 TU.collections.forEach((c, i) => {
-                    const ok = tuIsCovert()
-                        ? ((c.tiers[r] || []).length && (c.rares || []).length)
-                        : ((c.tiers[r] || []).length && (c.tiers[r + 1] || []).length);
-                    if (ok) opts.push('<option value="' + i + '">' + escHtml(c.name) + "</option>");
+                    let ok;
+                    if (tuIsCovert()) {
+                        const rares = c.rares || [];
+                        // Для StatTrak™ Covert-контракта годятся только коллекции с ножами (перчаток ST не бывает).
+                        ok = (c.tiers[r] || []).length > 0 && rares.length > 0 && (!stOn || rares.some(x => tuIsKnifeName(x[0])));
+                    } else {
+                        ok = (c.tiers[r] || []).length > 0 && (c.tiers[r + 1] || []).length > 0;
+                    }
+                    if (ok && (!q || c.name.toLowerCase().indexOf(q) !== -1)) opts.push('<option value="' + i + '">' + escHtml(c.name) + "</option>");
                 });
                 const sel = document.getElementById("tu-collection");
                 sel.innerHTML = opts.join("") || '<option value="">— нет коллекций —</option>';
@@ -629,6 +651,7 @@
                     return;
                 }
                 box.innerHTML = '<div style="width:100%;color:var(--text-muted);">Скинов: <b style="color:#fff;">' + tuTotal() + ' / ' + tuNeed() + '</b>' + (tuIsCovert() ? " · Covert → нож / перчатки" : "") + '</div>' +
+                    (tuIsST() ? '<div style="width:100%;color:var(--gold);">StatTrak™ контракт</div>' : "") +
                     entries.map(([key, cnt]) => {
                         const name = key.split("|").slice(1).join("|");
                         return '<span class="tu-chip">' + escHtml(name) + " ×" + cnt +
@@ -639,6 +662,7 @@
             async function tuFetchPrices(names) {
                 const API = (window.VH && window.VH.api) || "https://valvehub-api.pepeeror.workers.dev";
                 const out = {};
+                const phases = {};
                 let updated = null;
                 for (let i = 0; i < names.length; i += 200) {
                     const chunk = names.slice(i, i + 200);
@@ -651,10 +675,11 @@
                         if (d && d.ok) {
                             if (d.updated) updated = d.updated;
                             Object.assign(out, d.prices || {});
+                            Object.assign(phases, d.phases || {});
                         }
                     } catch (e) {}
                 }
-                return { prices: out, updated };
+                return { prices: out, updated, phases };
             }
 
             async function tuCalculate() {
@@ -668,23 +693,55 @@
                 if (!(avg >= 0 && avg <= 1)) { st.textContent = "Средний float должен быть от 0 до 1."; return; }
                 st.textContent = "⏳ Считаю шансы и цены Skinport...";
 
+                const stOn = tuIsST();
+                const stPrefix = stOn ? "StatTrak™ " : "";
+                // Нормализованный float: переводим средний float в шкалу (0..1) каждого входа,
+                // усредняем по количеству скинов и переводим в диапазон исхода.
+                let normSum = 0, normCount = 0;
+                for (const [key, cnt] of Object.entries(tuPicked)) {
+                    const ci0 = parseInt(key.split("|")[0], 10);
+                    const nm0 = key.split("|").slice(1).join("|");
+                    const t0 = (TU.collections[ci0] && TU.collections[ci0].tiers[r]) || [];
+                    const it0 = t0.find(x => x[0] === nm0);
+                    let n = avg;
+                    if (it0 && it0[2] > it0[1]) n = Math.min(1, Math.max(0, (avg - it0[1]) / (it0[2] - it0[1])));
+                    normSum += n * cnt;
+                    normCount += cnt;
+                }
+                const normAvg = normCount ? normSum / normCount : avg;
+
                 const byCol = {};
                 for (const [key, cnt] of Object.entries(tuPicked)) {
                     const ci = parseInt(key.split("|")[0], 10);
                     byCol[ci] = (byCol[ci] || 0) + cnt;
                 }
+                if (stOn && tuIsCovert()) {
+                    for (const ci of Object.keys(byCol)) {
+                        const rares = TU.collections[parseInt(ci, 10)].rares || [];
+                        if (!rares.some(x => tuIsKnifeName(x[0]))) {
+                            st.textContent = "В этой коллекции нет ножей — выбери другую для StatTrak™ контракта.";
+                            return;
+                        }
+                    }
+                }
                 const outcomes = [];
                 for (const ci of Object.keys(byCol)) {
                     const col = TU.collections[parseInt(ci, 10)];
-                    const next = tuIsCovert() ? (col.rares || []) : (col.tiers[r + 1] || []);
+                    let next = tuIsCovert() ? (col.rares || []) : (col.tiers[r + 1] || []);
+                    if (stOn && tuIsCovert()) next = next.filter(x => tuIsKnifeName(x[0]));
+                    if (!next.length) continue;
                     const share = byCol[ci] / total;
                     for (const it of next) {
                         const mn = it[1], mx = it[2];
-                        const fl = Math.min(mx, Math.max(mn, avg * (mx - mn) + mn));
-                        outcomes.push({
-                            name: it[0], float: fl, wear: tuWearByFloat(fl), min: mn, max: mx,
-                            chance: share / next.length * 100
-                        });
+                        const fl = Math.min(mx, Math.max(mn, normAvg * (mx - mn) + mn));
+                        const phaseList = (TU.phases && TU.phases[it[0]]) || [];
+                        const variants = phaseList.length ? phaseList : [null];
+                        for (const ph of variants) {
+                            outcomes.push({
+                                name: stPrefix + it[0], phase: ph, float: fl, wear: tuWearByFloat(fl), min: mn, max: mx,
+                                chance: share / next.length * 100 / variants.length
+                            });
+                        }
                     }
                 }
                 outcomes.sort((a, b) => b.chance - a.chance);
@@ -693,7 +750,7 @@
                 for (const o of outcomes) names.add(o.name + " (" + o.wear + ")");
                 for (const key of Object.keys(tuPicked)) {
                     const nm = key.split("|").slice(1).join("|");
-                    for (const w of TU_WEARS) names.add(nm + " (" + w + ")");
+                    for (const w of TU_WEARS) names.add(stPrefix + nm + " (" + w + ")");
                 }
                 const got = await tuFetchPrices(Array.from(names));
                 const prices = got.prices || {};
@@ -703,7 +760,7 @@
                     const nm = key.split("|").slice(1).join("|");
                     let best = 0;
                     for (const w of TU_WEARS) {
-                        const p = prices[nm + " (" + w + ")"];
+                        const p = prices[stPrefix + nm + " (" + w + ")"];
                         if (p && p.usd > 0 && (!best || p.usd < best)) best = p.usd;
                     }
                     if (best) autoCost += best * cnt; else unknownInputs++;
@@ -718,7 +775,12 @@
 
                 let ev = 0, noPrice = 0;
                 for (const o of outcomes) {
-                    const p = prices[o.name + " (" + o.wear + ")"];
+                    const pk = o.name + " (" + o.wear + ")";
+                    let p = prices[pk];
+                    if (o.phase) {
+                        const ph = got.phases && got.phases[pk];
+                        p = ph && ph[o.phase] ? ph[o.phase] : null;
+                    }
                     o.price = p && p.usd > 0 ? p.usd : null;
                     if (o.price) ev += (o.chance / 100) * o.price * 0.87;
                     else noPrice++;
@@ -731,6 +793,7 @@
                     const net = o.price ? o.price * 0.87 : null;
                     return "<tr>" +
                         "<td>" + escHtml(o.name) + "</td>" +
+                        "<td>" + (o.phase ? escHtml(o.phase) : "—") + "</td>" +
                         "<td style=\"font-weight:700;color:var(--gold);\">" + o.chance.toFixed(2) + "%</td>" +
                         "<td>" + o.float.toFixed(5) + "</td>" +
                         "<td>" + escHtml(o.wear) + "</td>" +
@@ -747,13 +810,13 @@
                     '<div class="result-row" style="border-bottom:none;"><span>Ожидаемая прибыль:</span><span class="' + (profit >= 0 ? "tu-pos" : "tu-neg") + '">' + (profit >= 0 ? "+" : "") + fmt(profit) + " (" + (roi >= 0 ? "+" : "") + roi.toFixed(1) + "%)</span></div>" +
                     "</div>" +
                     '<div style="overflow-x:auto;"><table class="tu-table"><thead><tr>' +
-                    "<th>Исход</th><th>Шанс</th><th>Float</th><th>Износ</th><th>Skinport</th><th>Чистыми (−13%)</th>" +
+                    "<th>Исход</th><th>Фаза</th><th>Шанс</th><th>Float</th><th>Износ</th><th>Skinport</th><th>Чистыми (−13%)</th>" +
                     "</tr></thead><tbody>" + rowsHtml + "</tbody></table></div>" +
                     '<div class="tu-status">' + (noPrice ? "⚠️ У " + noPrice + " исходов нет цены в Skinport — они не учтены в EV. " : "") +
                     (unknownInputs ? "⚠️ Цена " + unknownInputs + " вида(ов) входов не найдена — стоимость входов неполная. " : "") +
                     'Цены Skinport: ' + (got.updated ? new Date(got.updated).toLocaleString("ru-RU") : "нет данных (ноутбук ещё не присылал)") + ". EV — оценка: цена Skinport × 0,87 (после комиссии Steam).</div>";
 
-                st.textContent = "✅ Готово: " + outcomes.length + " возможных исходов." + (tuIsCovert() ? " (5 Covert → нож/перчатки; фазы Doppler не учитываются)" : "");
+                st.textContent = "✅ Готово: " + outcomes.length + " возможных исходов." + (tuIsCovert() ? " (5 Covert → " + (stOn ? "StatTrak™ ножи, перчатки не участвуют" : "нож/перчатки") + ")" : "") + (stOn ? " · StatTrak™" : "");
             }
 
             tuInit();
