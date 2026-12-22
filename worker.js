@@ -1256,6 +1256,10 @@ export default {
         if (!data.prices || typeof data.prices !== "object") {
           return jsonResponse({ ok: false, error: "Нет цен" }, 400);
         }
+        const incomingCount = Object.keys(data.prices).length;
+        if (incomingCount < 500) {
+          return jsonResponse({ ok: false, error: "Слишком мало цен (" + incomingCount + ") — не перезаписываю прошлые" }, 400);
+        }
         if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
         const marketRecord = {
           updated: data.updated || Date.now(),

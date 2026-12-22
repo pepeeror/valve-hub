@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Автосканер выгодных Trade-Up контрактов CS2 | VALVE HUB</title>
+    <meta name="description" content="Автоматический поиск выгодных trade-up контрактов CS2 по ценам Skinport: стоимость входов, EV, ROI и покрытие цен.">
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        .ts-table { width:100%; border-collapse:collapse; font-size:13px; }
+        .ts-table th, .ts-table td { padding:6px 8px; border-bottom:1px solid rgba(148,163,184,.12); text-align:left; vertical-align:top; }
+        .ts-table th { font-size:11px; color:var(--text-muted,#94a3b8); text-transform:uppercase; font-weight:600; }
+        .ts-table td.num, .ts-table th.num { text-align:right; white-space:nowrap; }
+        .ts-pos { color:#4ade80; font-weight:700; } .ts-neg { color:#ef4444; }
+        .ts-inputs { font-size:11px; color:var(--text-muted,#94a3b8); max-width:380px; white-space:normal; }
+        #ts-status { margin-top:8px; font-size:13px; color:var(--text-muted); }
+        .ts-chip { display:inline-block; font-size:11px; padding:2px 7px; border-radius:12px; border:1px solid var(--border,#263042); margin-right:4px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="nav-container">
+            <a href="index.html" class="logo">VALVE<span>HUB</span></a>
+            <ul class="nav-links"></ul>
+        </div>
+    </header>
+
+    <main>
+        <div style="margin-bottom:20px;">
+            <h1 style="font-size:28px;margin-bottom:10px;">🔎 Автосканер Trade-Up контрактов</h1>
+            <p style="color:var(--text-muted);">Автоматический поиск выгодных контрактов CS2 по реальным лотам Skinport. Считаем: 10 самых дешёвых входов (для Covert — 5) → нормированный float исходов → EV после комиссии Steam (×0.87) → ROI.</p>
+            <div id="ts-meta" style="font-size:12px;color:var(--text-muted);margin-top:8px;">Загружаю данные сканера...</div>
+        </div>
+
+        <section class="calculator-section">
+            <div class="form-row">
+                <div class="form-group"><label for="ts-budget">Максимум за входы, $</label><input type="number" id="ts-budget" min="0" step="0.01" placeholder="без ограничений"></div>
+                <div class="form-group"><label for="ts-roi">Минимальный ROI, %</label><input type="number" id="ts-roi" step="0.1" value="0"></div>
+                <div class="form-group"><label for="ts-rarity">Переход</label><select id="ts-rarity"><option value="">Все</option></select></div>
+            </div>
+            <div id="ts-status"></div>
+            <div id="ts-wrap" style="overflow-x:auto;margin-top:10px;"></div>
+        </section>
+
+        <div style="font-size:11px;color:var(--text-muted);line-height:1.6;margin-top:10px;">
+            ⚠️ Это оценка, а не гарантия прибыли: (1) цены — минимальные реальные лоты Skinport на момент скана, количество ограничено;
+            (2) float входов считается как середина пересечения диапазона износа и диапазона скина — реальный float конкретного лота может отличаться;
+            (3) шансы исходов равны; (4) для Doppler-исходов используется агрегированная цена Skinport (не по фазам);
+            (5) EV считается по всем исходам коллекции, отсутствующие цены = $0 (консервативно); (6) комиссия Steam 13%.
+            Данные обновляются скриптом <code>_sync/tradeup-scan.js</code>. Не является финансовой рекомендацией.
+        </div>
+    </main>
+
+    <footer>
+        <p>&copy; 2026 VALVE HUB — инструменты для трейдеров CS2, Dota 2 и TF2</p>
+    </footer>
+
+    <script src="tradeup-scan.js"></script>
+    <script>
+    (function () {
+        var S = window.VH_TRADEUP_SCAN;
+        if (!S || !S.contracts) { document.getElementById("ts-meta").textContent = "Данные сканера не загружены."; return; }
+        function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+        function fmt(n) { return "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+        document.getElementById("ts-meta").textContent = "Скан от " + new Date(S.generated).toLocaleString("ru-RU") + " · контрактов: " + S.total + " · прибыльных (ROI>0, покрытие ≥60%): " + S.good;
+
+        var transitions = [];
+        S.contracts.forEach(function (c) { var k = c.from + " → " + c.to; if (transitions.indexOf(k) === -1) transitions.push(k); });
+        transitions.sort();
+        var sel = document.getElementById("ts-rarity");
+        transitions.forEach(function (t) { var o = document.createElement("option"); o.value = t; o.textContent = t; sel.appendChild(o); });
+
+        function render() {
+            var budget = parseFloat(document.getElementById("ts-budget").value);
+            var roi = parseFloat(document.getElementById("ts-roi").value);
+            var tr = document.getElementById("ts-rarity").value;
+            if (isNaN(roi)) roi = 0;
+            var arr = S.contracts.filter(function (c) {
+                if (!isNaN(budget) && c.cost > budget) return false;
+                if (c.roi < roi) return false;
+                if (tr && (c.from + " → " + c.to) !== tr) return false;
+                return true;
+            });
+            document.getElementById("ts-status").textContent = "Найдено контрактов: " + arr.length + " (показано до 40).";
+            if (!arr.length) { document.getElementById("ts-wrap").innerHTML = '<span style="color:var(--text-muted)">Ничего не найдено — ослабь фильтры.</span>'; return; }
+            var rows = arr.slice(0, 40).map(function (c) {
+                var inputs = c.inputs.map(function (i) { return esc(i.name) + (i.n > 1 ? " ×" + i.n : "") + " — " + fmt(i.price); }).join("<br>");
+                return "<tr>" +
+                    "<td><b>" + esc(c.collection) + "</b><div style='font-size:11px;color:var(--text-muted)'>" + esc(c.from) + " → " + esc(c.to) + " · входов " + c.need + "</div></td>" +
+                    "<td class='num'>" + fmt(c.cost) + "</td>" +
+                    "<td class='num'>" + fmt(c.ev) + "</td>" +
+                    "<td class='num " + (c.profit >= 0 ? "ts-pos" : "ts-neg") + "'>" + (c.profit >= 0 ? "+" : "") + fmt(c.profit) + "</td>" +
+                    "<td class='num " + (c.roi >= 0 ? "ts-pos" : "ts-neg") + "'>" + (c.roi >= 0 ? "+" : "") + c.roi.toFixed(1) + "%</td>" +
+                    "<td class='num'>" + c.coverage + "%</td>" +
+                    "<td class='ts-inputs'>" + inputs + "</td>" +
+                    "</tr>";
+            }).join("");
+            document.getElementById("ts-wrap").innerHTML = '<table class="ts-table"><thead><tr><th>Коллекция</th><th class="num">Входы</th><th class="num">EV</th><th class="num">Профит</th><th class="num">ROI</th><th class="num">Цены</th><th>Состав (самые дешёвые)</th></tr></thead><tbody>' + rows + "</tbody></table>";
+        }
+        document.getElementById("ts-budget").addEventListener("input", render);
+        document.getElementById("ts-roi").addEventListener("input", render);
+        document.getElementById("ts-rarity").addEventListener("change", render);
+        render();
+    })();
+    </script>
+    <script src="nav.js"></script>
+</body>
+</html>
