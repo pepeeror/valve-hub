@@ -59,6 +59,10 @@
             border-color: var(--accent);
             color: var(--accent);
         }
+        @media (max-width: 768px) {
+            .cs2-config-layout { grid-template-columns: 1fr !important; }
+            .canvas-container canvas { max-width: 100%; height: auto; }
+        }
         .color-swatch {
             width: 30px;
             height: 30px;
@@ -159,7 +163,7 @@
         <section class="calculator-section">
             <h2 class="calc-title">🎯 Генератор прицела CS2</h2>
             
-            <div class="form-row" style="grid-template-columns: 1fr 1.2fr;">
+            <div class="form-row cs2-config-layout" style="grid-template-columns: 1fr 1.2fr;">
                 <!-- Левая колонка: Canvas -->
                 <div>
                     <div class="bg-selector">

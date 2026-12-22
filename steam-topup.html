@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Калькулятор пополнения Steam и комиссий | VALVE HUB</title>
+    <meta name="description" content="Калькуляторы пополнения баланса Steam: сравните прямой ввод, комиссию посредника и покупку предметов. Выгода, комиссия ТП Steam 15% / 13% и точный расчёт цены для покупателя.">
     <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
@@ -147,8 +148,14 @@
                 document.getElementById('proxy-compare').textContent = `Через посредника: ${proxyReceive.toFixed(2)} (разница: ${(totalSteamReceive - proxyReceive).toFixed(2)})`;
 
                 const profitEl = document.getElementById('profit-result');
-                profitEl.textContent = (profitPct > 0 ? '+' : '') + profitPct.toFixed(2) + '% к балансу';
-                profitEl.style.color = profitPct > 0 ? 'var(--green)' : 'var(--red)';
+                if (budget > 0 && itemsCount === 0) {
+                    // Иначе при бюджете меньше одного предмета выводилось обманчивое «−100%».
+                    profitEl.textContent = 'Бюджета не хватает на 1 предмет';
+                    profitEl.style.color = 'var(--gold)';
+                } else {
+                    profitEl.textContent = (profitPct > 0 ? '+' : '') + profitPct.toFixed(2) + '% к балансу';
+                    profitEl.style.color = profitPct > 0 ? 'var(--green)' : 'var(--red)';
+                }
             }
 
             function calcFeesFromBuyer() {

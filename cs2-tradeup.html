@@ -498,29 +498,30 @@
                     const pr = await fetch(INV_API + '/api/steam-player?id=' + encodeURIComponent(raw));
                     const pd = await pr.json();
                     if (!pd.ok) { st.textContent = '⚠️ ' + (pd.error || 'Профиль не найден'); return; }
-                    st.textContent = '⏳ Запрашиваю инвентарь CS2 через ноутбук...';
+                    st.textContent = '⏳ Запрашиваю инвентарь CS2 через телефон...';
                     const rr = await fetch(INV_API + '/api/inventory-request', {
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ steamid: pd.steamid64, appid: '730' })
                     });
                     const rd = await rr.json();
-                    if (!rd.ok || !rd.jobId) { st.textContent = '⚠️ ' + (rd.error || 'Не удалось поставить задачу'); return; }
-                    for (let i = 0; i < 20; i++) {
-                        await new Promise(r => setTimeout(r, 2500));
-                        const sr = await fetch(INV_API + '/api/inventory-status?id=' + encodeURIComponent(rd.jobId));
-                        const sd = await sr.json();
-                        if (sd.ok && sd.status === 'done') {
-                            const data = sd.data || {};
-                            if (!data.ok) { st.textContent = '⚠️ ' + (data.error || 'Ошибка оценки инвентаря'); return; }
-                            invItems = (data.items || []);
-                            if (!invItems.length) { st.textContent = 'Инвентарь CS2 пуст.'; return; }
-                            st.textContent = '✅ Загружено: ' + invItems.length + ' позиций. Нажми на предмет, чтобы добавить его в слот.';
-                            renderInvChips();
-                            return;
+                    if (!rd.ok) { st.textContent = '⚠️ ' + (rd.error || 'Не удалось поставить задачу'); return; }
+                    let data = (rd.cached && rd.data) ? rd.data : null;
+                    if (!data) {
+                        if (!rd.jobId) { st.textContent = '⚠️ Сервер не вернул номер задачи'; return; }
+                        for (let i = 0; i < 40; i++) {
+                            await new Promise(r => setTimeout(r, 2500));
+                            const sr = await fetch(INV_API + '/api/inventory-status?id=' + encodeURIComponent(rd.jobId));
+                            const sd = await sr.json();
+                            if (sd.ok && sd.status === 'done') { data = sd.data || {}; break; }
+                            if (sd.status === 'expired') { st.textContent = '⚠️ ' + (sd.error || 'Задача истекла'); return; }
                         }
-                        if (sd.status === 'expired') { st.textContent = '⚠️ ' + (sd.error || 'Ноутбук не ответил'); return; }
+                        if (!data) { st.textContent = '⚠️ Телефон/ПК-агент не ответил. Проверь, что агент включён и запущен.'; return; }
                     }
-                    st.textContent = '⚠️ Ноутбук не ответил. Проверь, что он включён и скрипт запущен.';
+                    if (data.ok === false) { st.textContent = '⚠️ ' + (data.error || 'Ошибка оценки инвентаря'); return; }
+                    invItems = (data.items || []);
+                    if (!invItems.length) { st.textContent = 'Инвентарь CS2 пуст.'; return; }
+                    st.textContent = '✅ Загружено: ' + invItems.length + ' позиций. Нажми на предмет, чтобы добавить его в слот.';
+                    renderInvChips();
                 } catch (e) {
                     st.textContent = '⚠️ Ошибка соединения';
                 }
