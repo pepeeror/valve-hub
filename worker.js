@@ -140,7 +140,7 @@ async function loadPrices(env) {
 async function loadPricesMeta(env) {
   try {
     const saved = await env.VALVEHUB_DB.get("catalog_prices", { type: "json" });
-    if (saved && saved.prices) return { prices: saved.prices, ts: saved.ts || null };
+    if (saved && saved.prices) return { prices: saved.prices, ts: saved.ts || null, freshTs: saved.freshTs || null };
   } catch (e) {}
   return { prices: null, ts: null };
 }
@@ -284,6 +284,11 @@ const TG_PRO_TEXT =
   "Цены: PRO — 10 BYN/мес, PRO+ — 15 BYN/мес.\n\n" +
   "Оформить: кнопка «Купить PRO+» или <code>/buy PRO+</code> (оплата через администратора).\n" +
   "Привязать уже есть ключ: <code>/link VH-XXXXXXXX</code>";
+
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(text)));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
 
 async function tgApi(env, method, params) {
   if (!env.TG_BOT_TOKEN) return null;
@@ -643,6 +648,78 @@ async function runWatchAlerts(env) {
   }
 }
 
+// ---- Мониторинг здоровья агентов и цен (cron каждые 15 минут) ----
+function opsAgeText(ms) {
+  if (!(ms >= 0)) return "нет данных";
+  const min = Math.round(ms / 60000);
+  if (min < 60) return min + " мин";
+  return (min / 60).toFixed(1) + " ч";
+}
+
+async function runOpsHealthAlerts(env, opts = {}) {
+  const dryRun = !!opts.dryRun;
+  if (!env.VALVEHUB_DB) return { ok: false, error: "Хранилище недоступно" };
+  const now = Date.now();
+  const issues = [];
+  let market = null, pricesMeta = null;
+  try { market = await loadMarket(env); } catch (e) {}
+  try { pricesMeta = await loadPricesMeta(env); } catch (e) {}
+
+  const marketAge = market && market.updated ? now - market.updated : null;
+  const steamAge = pricesMeta && pricesMeta.ts ? now - pricesMeta.ts : null;
+  const phoneSeenRaw = Number(await env.VALVEHUB_DB.get("agent_seen:phone")) || 0;
+  const phoneSeen = phoneSeenRaw || (market && market.updated ? Number(market.updated) : 0);
+  const phoneAge = phoneSeen ? now - phoneSeen : null;
+  const pcSeen = Number(await env.VALVEHUB_DB.get("agent_seen:pc")) || 0;
+
+  if (marketAge == null || marketAge > 90 * 60 * 1000) {
+    issues.push({ code: "market_stale", text: "Skinport-цены не обновлялись: " + opsAgeText(marketAge) + " (порог 1.5 ч)." });
+  }
+  if (phoneAge == null || phoneAge > 20 * 60 * 1000) {
+    issues.push({ code: "phone_agent", text: "Телефонный агент не выходит на связь: " + opsAgeText(phoneAge) + " (порог 20 мин)." });
+  }
+  if (steamAge == null || steamAge > 36 * 3600 * 1000) {
+    issues.push({ code: "steam_prices", text: "Steam-цены каталога не обновлялись: " + opsAgeText(steamAge) + " (порог 36 ч)." });
+  }
+
+  const code = issues.map(i => i.code).sort().join(",");
+  let prev = {};
+  try { prev = (await env.VALVEHUB_DB.get("ops_health_state", { type: "json" })) || {}; } catch (e) {}
+  const changed = (prev.code || "") !== code;
+  let action = "none";
+  const next = { code: code, since: code ? (changed ? now : prev.since || now) : null, lastSent: prev.lastSent || 0, lastCheck: now };
+  const canSend = !!(env.TG_ADMIN_CHAT_ID && env.TG_BOT_TOKEN);
+
+  if (code) {
+    const due = changed || now - next.lastSent >= 6 * 3600 * 1000;
+    if (due) {
+      if (dryRun) action = "would_alert";
+      else if (!canSend) action = "alert_no_telegram";
+      else {
+        const text = "⚠️ <b>VALVE HUB: нужна проверка</b>\n\n" +
+          issues.map(i => "• " + tgEsc(i.text)).join("\n") +
+          "\n\nСайт: https://valvehub-pro.pepeeror.workers.dev\nПроверь агентов и обновление цен.";
+        const sent = await tgSend(env, env.TG_ADMIN_CHAT_ID, text);
+        if (sent && sent.ok) { action = "alert_sent"; next.lastSent = now; }
+        else action = "alert_failed";
+      }
+    }
+  } else if (prev.code) {
+    if (dryRun) action = "would_recover";
+    else if (!canSend) action = "recover_no_telegram";
+    else {
+      const sent = await tgSend(env, env.TG_ADMIN_CHAT_ID, "✅ <b>VALVE HUB: снова всё в норме</b>\nАгент на связи, Skinport- и Steam-цены в пределах порогов.");
+      if (sent && sent.ok) { action = "recovered"; next.lastSent = now; }
+      else { action = "recover_failed"; next.code = prev.code; next.since = prev.since || now; }
+    }
+  }
+  if (!dryRun) {
+    try { await env.VALVEHUB_DB.put("ops_health_state", JSON.stringify(next)); } catch (e) {}
+  }
+  return { ok: true, dryRun: dryRun, action: action, issues: issues, state: next,
+    ages: { marketMs: marketAge, phoneMs: phoneAge, steamMs: steamAge, pcMs: pcSeen ? now - pcSeen : null } };
+}
+
 // Ежедневный снапшот цен каталога для истории (1 запись в KV на день).
 async function runPriceHistorySnapshot(env) {
   if (!env.VALVEHUB_DB) return;
@@ -815,14 +892,16 @@ export default {
         } catch (e) {}
       }
       // Подставляем живые цены, если ноутбук их уже прислал.
-      const live = await loadPrices(env);
+      const priceMeta = await loadPricesMeta(env);
+      const live = priceMeta.prices;
+      const freshTs = priceMeta.freshTs;
       const vols = await loadVolumes(env);
       const market = await loadMarket(env);
       const enriched = arcanas.map(item => {
         let it = { ...item, live: false };
         if (live && live[item.name] && live[item.name] > 0) {
           const v = vols ? vols[item.name] : null;
-          it = { ...item, steam_usd: live[item.name], market_usd: +(live[item.name] * 0.72).toFixed(2), live: true, listings: v != null ? v : null };
+          it = { ...item, steam_usd: live[item.name], market_usd: +(live[item.name] * 0.72).toFixed(2), live: !freshTs || !!freshTs[item.name], listings: v != null ? v : null };
         }
         const mm = marketFor(market, item.name);
         if (mm) it = { ...it, market_usd: mm.usd, market_source: mm.src || market.source || "skinport", market_qty: mm.qty };
@@ -846,6 +925,7 @@ export default {
       // Если ноутбук прислал живые цены — подставляем их вместо статичных.
       const meta = await loadPricesMeta(env);
       const live = meta.prices;
+      const freshTs = meta.freshTs;
       const vols = await loadVolumes(env);
       const market = await loadMarket(env);
       let priced = list.slice(0, 100).map(c => ({ ...c, live: false }));
@@ -854,7 +934,7 @@ export default {
           const p = live[c.name];
           if (p && p > 0) {
             const v = vols ? vols[c.name] : null;
-            return { ...c, steam_usd: p, market_usd: +(p * 0.72).toFixed(2), live: true, listings: v != null ? v : null };
+            return { ...c, steam_usd: p, market_usd: +(p * 0.72).toFixed(2), live: !freshTs || !!freshTs[c.name], listings: v != null ? v : null };
           }
           return c;
         });
@@ -943,7 +1023,9 @@ export default {
         const gameByApp = { "570": "dota", "730": "cs2", "440": "tf2" };
         const game = gameByApp[appid] || null;
         const ql = q.toLowerCase();
-        const live = await loadPrices(env);
+        const priceMeta = await loadPricesMeta(env);
+        const live = priceMeta.prices;
+        const freshTs = priceMeta.freshTs;
         const vols = await loadVolumes(env);
         const market = await loadMarket(env);
         const matches = CATALOG
@@ -957,7 +1039,7 @@ export default {
             if (live && live[c.name] && live[c.name] > 0) {
               item = { ...item, steam_usd: live[c.name] };
               if (vols && vols[c.name] != null) listings = vols[c.name];
-              isLive = true;
+              isLive = !freshTs || !!freshTs[c.name];
             }
             const mm = marketFor(market, c.name);
             if (mm) item = { ...item, market_usd: mm.usd, market_source: mm.src || market.source || "skinport", market_qty: mm.qty };
@@ -1226,6 +1308,59 @@ export default {
           rec.active = body.enabled;
           await env.VALVEHUB_DB.put(`pro_key:${key}`, JSON.stringify(rec));
           return jsonResponse({ ok: true, key, enabled: rec.active });
+        }
+        if (body.action === "ops_health_check") {
+          const dryRun = body.dryRun !== false;
+          return jsonResponse(await runOpsHealthAlerts(env, { dryRun }));
+        }
+        // Отложенное автообновление телефонного агента и удалённые команды.
+        if (body.action === "stage_agent_update") {
+          if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+          if (typeof body.code !== "string" || body.code.length < 1000 || body.code.length > 250000) {
+            return jsonResponse({ ok: false, error: "Некорректный размер кода агента" }, 400);
+          }
+          const id = "upd_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+          const rec = {
+            id: id, sha256: await sha256Hex(body.code), code: body.code,
+            note: String(body.note || "").slice(0, 300), createdAt: Date.now(),
+            applyAfter: Number(body.applyAfter) > 0 ? Number(body.applyAfter) : Date.now()
+          };
+          await env.VALVEHUB_DB.put("agent_update:phone", JSON.stringify(rec));
+          return jsonResponse({ ok: true, id: id, sha256: rec.sha256, bytes: body.code.length, applyAfter: rec.applyAfter });
+        }
+        if (body.action === "agent_update_info") {
+          if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+          const rec = await env.VALVEHUB_DB.get("agent_update:phone", { type: "json" });
+          const last = await env.VALVEHUB_DB.get("agent_update_last", { type: "json" });
+          return jsonResponse({ ok: true,
+            pending: rec ? { id: rec.id, sha256: rec.sha256, note: rec.note || "", bytes: (rec.code || "").length, createdAt: rec.createdAt, applyAfter: rec.applyAfter } : null,
+            last: last || null
+          });
+        }
+        if (body.action === "cancel_agent_update") {
+          if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+          await env.VALVEHUB_DB.delete("agent_update:phone");
+          return jsonResponse({ ok: true });
+        }
+        if (body.action === "queue_agent_command") {
+          if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+          const cmd = typeof body.cmd === "string" ? body.cmd.trim() : "";
+          if (!cmd || cmd.length > 4000) return jsonResponse({ ok: false, error: "Некорректная команда" }, 400);
+          const id = "cmd_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+          const rec = { id: id, cmd: cmd, createdAt: Date.now(), applyAfter: Number(body.applyAfter) > 0 ? Number(body.applyAfter) : Date.now() };
+          await env.VALVEHUB_DB.put("agent_command:phone", JSON.stringify(rec));
+          return jsonResponse({ ok: true, id: id, applyAfter: rec.applyAfter });
+        }
+        if (body.action === "agent_command_info") {
+          if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+          const rec = await env.VALVEHUB_DB.get("agent_command:phone", { type: "json" });
+          const last = await env.VALVEHUB_DB.get("agent_command_last", { type: "json" });
+          return jsonResponse({ ok: true, pending: rec || null, last: last || null });
+        }
+        if (body.action === "cancel_agent_command") {
+          if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+          await env.VALVEHUB_DB.delete("agent_command:phone");
+          return jsonResponse({ ok: true });
         }
         if (body.action === "delete_key" && env.VALVEHUB_DB) {
           const key = (body.key || "").trim().toUpperCase();
@@ -1500,6 +1635,11 @@ export default {
         const agent = body.agent === "pc" ? "pc" : "phone";
         const queue = await readQueue(env);
         const now = Date.now();
+        try {
+          const hbKey = "agent_seen:" + agent;
+          const lastHb = Number(await env.VALVEHUB_DB.get(hbKey)) || 0;
+          if (now - lastHb >= 5 * 60 * 1000) await env.VALVEHUB_DB.put(hbKey, String(now));
+        } catch (e) {}
         const eligible = queue.filter(j => {
           if (!j || now - (j.ts || 0) >= 5 * 60 * 1000) return false;
           const stale = !j.takenBy || now - (j.takenAt || 0) >= 60000;
@@ -1511,7 +1651,62 @@ export default {
           for (const j of eligible) { j.takenBy = agent; j.takenAt = now; }
           await env.VALVEHUB_DB.put("inventory_queue", JSON.stringify(queue));
         }
-        return jsonResponse({ ok: true, jobs: eligible });
+        let agentUpdate = null, agentCommand = null;
+        if (agent === "phone") {
+          try {
+            const u = await env.VALVEHUB_DB.get("agent_update:phone", { type: "json" });
+            if (u && u.code && (!u.applyAfter || u.applyAfter <= now)) {
+              agentUpdate = { id: u.id, sha256: u.sha256, code: u.code, note: u.note || "" };
+            }
+          } catch (e) {}
+          try {
+            const c = await env.VALVEHUB_DB.get("agent_command:phone", { type: "json" });
+            if (c && c.cmd && (!c.applyAfter || c.applyAfter <= now)) {
+              agentCommand = { id: c.id, cmd: c.cmd };
+            }
+          } catch (e) {}
+        }
+        return jsonResponse({ ok: true, jobs: eligible, agentUpdate: agentUpdate, agentCommand: agentCommand });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Ошибка" }, 400);
+      }
+    }
+
+    // Результат автообновления телефонного агента.
+    if (path === "/api/agent-update-result" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        if (!validSecret(env, body.secret)) return jsonResponse({ ok: false, error: "Нет доступа" }, 403);
+        if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+        const id = String(body.id || "");
+        const rec = await env.VALVEHUB_DB.get("agent_update:phone", { type: "json" });
+        if (rec && rec.id === id) await env.VALVEHUB_DB.delete("agent_update:phone");
+        const last = { id: id, ok: !!body.ok, error: String(body.error || "").slice(0, 500), note: (rec && rec.note) || "", at: Date.now() };
+        await env.VALVEHUB_DB.put("agent_update_last", JSON.stringify(last));
+        if (env.TG_ADMIN_CHAT_ID && env.TG_BOT_TOKEN) {
+          await tgSend(env, env.TG_ADMIN_CHAT_ID, last.ok
+            ? "✅ <b>Агент на телефоне обновлён</b>" + (last.note ? "\n" + tgEsc(last.note) : "")
+            : "❌ <b>Автообновление агента не применено</b>\n" + tgEsc(last.error || "без деталей"));
+        }
+        return jsonResponse({ ok: true });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Ошибка" }, 400);
+      }
+    }
+
+    // Результат удалённой shell-команды с телефона.
+    if (path === "/api/agent-command-result" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        if (!validSecret(env, body.secret)) return jsonResponse({ ok: false, error: "Нет доступа" }, 403);
+        if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
+        const id = String(body.id || "");
+        const rec = await env.VALVEHUB_DB.get("agent_command:phone", { type: "json" });
+        if (rec && rec.id === id) await env.VALVEHUB_DB.delete("agent_command:phone");
+        const last = { id: id, cmd: (rec && rec.cmd) || "", exitCode: Number(body.exitCode) || 0,
+          output: String(body.output || "").slice(0, 8000), at: Date.now() };
+        await env.VALVEHUB_DB.put("agent_command_last", JSON.stringify(last));
+        return jsonResponse({ ok: true });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Ошибка" }, 400);
       }
@@ -1585,7 +1780,22 @@ export default {
         const volumes = body.volumes || null;
         if (!env.VALVEHUB_DB) return jsonResponse({ ok: false, error: "Хранилище недоступно" }, 500);
         const ts = Date.now();
-        await env.VALVEHUB_DB.put("catalog_prices", JSON.stringify({ ts, prices }));
+        // Частичное обновление: свежие имена получают freshTs, остальные цены
+        // сохраняются как fallback и не считаются «живыми» на сайте.
+        const freshNames = Array.isArray(body.freshNames)
+          ? [...new Set(body.freshNames.filter(n => typeof n === "string" && Number(prices[n]) > 0))]
+          : [];
+        let record;
+        if (freshNames.length) {
+          const prev = (await env.VALVEHUB_DB.get("catalog_prices", { type: "json" })) || {};
+          const mergedPrices = Object.assign({}, prev.prices || {}, prices);
+          const mergedFresh = Object.assign({}, prev.freshTs || {});
+          for (const n of freshNames) mergedFresh[n] = ts;
+          record = { ts, prices: mergedPrices, freshTs: mergedFresh };
+        } else {
+          record = { ts, prices };
+        }
+        await env.VALVEHUB_DB.put("catalog_prices", JSON.stringify(record));
         if (volumes && typeof volumes === "object" && Object.keys(volumes).length > 0) {
           try {
             const prevV = await env.VALVEHUB_DB.get("catalog_volumes", { type: "json" });
@@ -1593,7 +1803,7 @@ export default {
             await env.VALVEHUB_DB.put("catalog_volumes", JSON.stringify({ ts, volumes: merged }));
           } catch (e) {}
         }
-        return jsonResponse({ ok: true, count: Object.keys(prices).length });
+        return jsonResponse({ ok: true, count: Object.keys(prices).length, fresh: freshNames.length });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Ошибка" }, 400);
       }
@@ -1686,5 +1896,6 @@ export default {
   async scheduled(event, env, ctx) {
     try { await runWatchAlerts(env); } catch (e) {}
     try { await runPriceHistorySnapshot(env); } catch (e) {}
+    try { await runOpsHealthAlerts(env); } catch (e) {}
   }
 };
